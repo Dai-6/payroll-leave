@@ -127,9 +127,15 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 input[type=number]{-moz-appearance:textfield}
 .mt td{padding:7px 4px}.mt th{padding:6px 4px}
 .mt td.nm{white-space:nowrap;padding-right:10px}
-.mt col.d{width:52px}.mt col.h{width:58px}.mt col.y{width:84px}
+.mt col.d,.mt col.h{width:56px}.mt col.y,.mt col.r{width:84px}
 .slipwrap .slip{width:100%}
-th.grp{text-align:center;color:var(--acc);font-size:11px;border-bottom:1px solid var(--line)}
+th.grp{text-align:center;color:var(--acc);font-size:12px;border-bottom:2px solid rgba(59,227,255,.45);padding:6px 4px}
+th.grp span{display:block;font-weight:500}
+th.grp em{display:block;font-style:normal;font-size:11px;color:var(--sub);font-weight:400}
+.mt tr.ch th{text-align:center;vertical-align:middle;line-height:1.3;font-size:12px;white-space:nowrap}
+.mt tr.ch th.nmh{text-align:left}
+.mt .gs{border-left:1px solid var(--line2)}
+.mt td.nm{overflow:hidden;text-overflow:ellipsis}
 .slipwrap{background:#fff;border-radius:10px;padding:18px;color:#111}
 #print{display:none}
 .slip{-webkit-print-color-adjust:exact;print-color-adjust:exact;color:#111;background:#fff;font-family:'Noto Sans JP',sans-serif;width:150mm;margin:0 auto;font-size:12.5px;line-height:1.5}
@@ -685,16 +691,17 @@ function vMonthly(){
   const list = S.staff.filter(s => activeIn(s, ms, me));
   const pd = payDate(curMonth), R = allowRates(curMonth), K = maxKoma(curMonth);
   const kcols = Array.from({length:K}, (_,i) => i+1);
-  const cell = (st, f, step='1') => { const dg = dayAgg(curMonth, st.id);
-    if(dg && f in dg.fields) return `<td><input class="cell nw" type="number" value="${dg.fields[f]||''}" disabled title="勤務表から自動" style="opacity:.75;border-style:dashed"></td>`;
-    const r = rec(curMonth, st.id) || {}; return `<td><input class="cell nw mi" type="number" min="0" step="${step}" data-sid="${st.id}" data-f="${f}" value="${esc(r[f]??'')}"></td>`; };
+  const GS = new Set(['k1','h1','trx']);  /* グループの先頭の列（左に区切り線） */
+  const cell = (st, f, step='1') => { const dg = dayAgg(curMonth, st.id), cls = GS.has(f) ? ' class="gs"' : '';
+    if(dg && f in dg.fields) return `<td${cls}><input class="cell nw" type="number" value="${dg.fields[f]||''}" disabled title="勤務表から自動" style="opacity:.75;border-style:dashed"></td>`;
+    const r = rec(curMonth, st.id) || {}; return `<td${cls}><input class="cell nw mi" type="number" min="0" step="${step}" data-sid="${st.id}" data-f="${f}" value="${esc(r[f]??'')}"></td>`; };
   const rows = list.map(st => { const P = staffRate(st, curMonth); return `
-    <tr data-row="${st.id}"><td class="nm"><b>${esc(st.name)}</b><div class="small muted">${yen(+P.koma||0)}円/コマ${+P.tr ? '・交通'+yen(+P.tr)+'円/日' : ''}</div></td>
+    <tr data-row="${st.id}"><td class="nm" title="${yen(+P.koma||0)}円/コマ${+P.tr ? '・交通費 '+yen(+P.tr)+'円/日' : ''}"><b>${esc(st.name)}</b><div class="small muted">${yen(+P.koma||0)}円/コマ</div></td>
     ${kcols.map(i => cell(st,'k'+i)).join('')}${cell(st,'od')}
     ${cell(st,'h1','0.5')}${cell(st,'h2','0.5')}${cell(st,'h3','0.5')}${cell(st,'trx')}${cell(st,'ex')}
     <td><input class="cell nw mi" type="number" min="0" data-sid="${st.id}" data-f="yk" value="${esc((rec(curMonth,st.id)||{}).yk??'')}"></td>
     <td><input class="cell nw mi" type="number" min="0" data-sid="${st.id}" data-f="tax" value="${esc((rec(curMonth,st.id)||{}).tax??'')}"></td>
-    <td class="n" data-o="gross"></td><td class="n" data-o="net" style="color:var(--acc)"></td></tr>`; }).join('');
+    <td class="n gs" data-o="gross"></td><td class="n" data-o="net" style="color:var(--acc)"></td></tr>`; }).join('');
   return `
   <h1>月別入力</h1><p class="lead">勤務した月ごとの集計です。「勤務表」に入力した人は、日数・時間・交通費が自動で入ります（点線の欄）。その他手当・有給手当・所得税はここで入力します。</p>
   <div class="row" style="margin-bottom:14px">
@@ -704,11 +711,11 @@ function vMonthly(){
   </div>
   <div class="small muted" style="margin:-4px 0 12px">日次手当 ${kcols.map(i => `${i}コマ ${yen(+R['d'+i]||0)}円`).join('・')} ／ 事務給・その他業務 ${yen(+R.hourly||0)}円/時（「設定」で変更できます）</div>
   <div class="panel" style="overflow-x:auto">${list.length ? `
-    <table class="mt" style="min-width:${K*52+52+3*58+4*84+300}px"><colgroup><col>${'<col class="d">'.repeat(K+1)}${'<col class="h">'.repeat(3)}${'<col class="y">'.repeat(4)}<col style="width:90px"><col style="width:90px"></colgroup><thead>
-      <tr><th></th><th class="grp" colspan="${K+1}">日次手当の日数（日）</th><th class="grp" colspan="3">その他業務（時間）</th><th class="grp" colspan="4">金額（円）</th><th class="grp" colspan="2">計算結果（円）</th></tr>
-      <tr><th>講師</th>${kcols.map(i => `<th>${i}コマ</th>`).join('')}<th>その他出勤</th><th>研修</th><th>イベント販促</th><th>事務</th><th>交通費</th><th>その他手当</th><th>有給手当</th><th>所得税</th><th class="n">総支給</th><th class="n">差引支給</th></tr>
+    <table class="mt" style="table-layout:fixed;width:${(K+4)*56+6*84+150}px"><colgroup><col style="width:150px">${'<col class="d">'.repeat(K+1)}${'<col class="h">'.repeat(3)}${'<col class="y">'.repeat(4)}<col class="r"><col class="r"></colgroup><thead>
+      <tr class="gh"><th></th><th class="grp gs" colspan="${K+1}"><span>日数</span><em>単位：日</em></th><th class="grp gs" colspan="3"><span>その他業務の時間</span><em>単位：時間</em></th><th class="grp gs" colspan="4"><span>交通費・手当・所得税</span><em>単位：円</em></th><th class="grp gs" colspan="2"><span>計算結果</span><em>単位：円</em></th></tr>
+      <tr class="ch"><th class="nmh">講師</th>${kcols.map(i => `<th${i===1?' class="gs"':''} title="${i}コマ担当の日数">${i}コマ</th>`).join('')}<th title="その他出勤日（授業はなく、研修・販促・事務だけの日）">その他</th><th class="gs" title="研修会参加">研修</th><th title="イベント対応・販促活動">販促</th><th title="その他事務作業">事務</th><th class="gs">交通費</th><th title="その他手当">その他</th><th title="有給休暇手当">有給</th><th>所得税</th><th class="gs" title="総支給額">総支給</th><th title="差引支給額">差引</th></tr>
     </thead><tbody>${rows}</tbody>
-    <tfoot><tr><td>合計</td><td colspan="${K+8}" class="small" id="sumInfo" style="color:var(--sub);font-weight:400;white-space:normal"></td><td class="n" id="sum-gross"></td><td class="n" id="sum-net"></td></tr></tfoot></table>
+    <tfoot><tr><td>合計</td><td colspan="${K+8}" class="small gs" id="sumInfo" style="color:var(--sub);font-weight:400;white-space:normal"></td><td class="n gs" id="sum-gross"></td><td class="n" id="sum-net"></td></tr></tfoot></table>
     <div class="note">交通費・有給手当・所得税は空欄なら自動計算です（グレーの数字が自動の値。交通費は勤務日数×日額）。違う金額にしたいときだけ入力してください。勤務がなかった月は「1コマ」に0を入れておくと、有給の判定で「データ不足」になりません。</div>`
     : '<div class="empty">この月に在籍している講師がいません。</div>'}</div>`;
 }
