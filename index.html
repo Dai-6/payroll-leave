@@ -338,7 +338,9 @@ function rateFor(list, m){
 }
 const allowRates = m => rateFor(S.settings.rates, m) || {d1:0,d2:0,d3:0,d4:0,d5:0,hourly:0};
 const staffRate = (st, m) => rateFor(st.rates, m) || {koma:0, tr:0};
-const TAX_LABEL = {none:'源泉徴収なし', otsu:'乙欄（3.063%）', nonres:'非居住者（20.42%）', manual:'手入力'};
+const TAX_LABEL = {kou:'甲欄（扶養控除等申告書あり）', otsu:'乙欄（申告書なし）', nonres:'非居住者（20.42%）', manual:'手入力', none:'源泉徴収なし'};
+/* 税額表の境目（その年に支払う給与。社会保険料なし・交通費を除いた額）：甲欄はこれ未満なら0円、乙欄はこれ未満なら3.063% */
+function taxLine(payYear){ return payYear <= 2025 ? 88000 : (payYear === 2026 ? 105000 : 111000); }
 const memo = new Map();
 /* 勤務表（日ごと）の集計 */
 function dayAgg(m, sid){
@@ -380,7 +382,9 @@ function calc(m, st){
   const a6 = has(r.yk) ? n('yk') : ykAuto;
   const gross = a1+a2+a3+a4+a5+a6, taxable = gross - a3;
   const tt = st.taxType || 'none'; let taxAuto = 0, taxNote = '';
-  if(tt==='otsu'){ if(taxable < 88000) taxAuto = Math.floor(taxable*3063/100000); else taxNote = '88,000円以上：税額表で計算して入力'; }
+  const line = taxLine(+payDate(m).slice(0,4));
+  if(tt==='otsu'){ if(taxable < line) taxAuto = Math.floor(taxable*3063/100000); else taxNote = `${yen(line)}円以上：税額表（乙欄）で計算して入力`; }
+  else if(tt==='kou'){ if(taxable >= line) taxNote = `${yen(line)}円以上：税額表（甲欄）で計算して入力`; }
   else if(tt==='nonres') taxAuto = Math.floor(taxable*2042/10000);
   else if(tt==='manual') taxNote = '手入力';
   const tax = has(r.tax) ? n('tax') : taxAuto;
@@ -456,7 +460,7 @@ bind.home = () => {
 
 /* --- 講師の詳細（モーダル） --- */
 function openStaff(sid){
-  const st = sid ? JSON.parse(JSON.stringify(S.staff.find(s => s.id===sid))) : {id:uid(), name:'', hire:'', retire:'', cat:'3', auto:true, ov:{}, memo:'', taxType:'none', rates:[{from:'', koma:'', tr:0}]};
+  const st = sid ? JSON.parse(JSON.stringify(S.staff.find(s => s.id===sid))) : {id:uid(), name:'', hire:'', retire:'', cat:'3', auto:true, ov:{}, memo:'', taxType:'kou', rates:[{from:'', koma:'', tr:0}]};
   const isNew = !sid;
   if(!st.rates || !st.rates.length) st.rates = [{from:'', koma:'', tr:0}];
   const readForm = () => { st.name = $('#fName').value.trim(); st.hire = okDate($('#fHire').value) ? $('#fHire').value : ''; st.retire = okDate($('#fRetire').value) ? $('#fRetire').value : ''; st.cat = $('#fCat').value; st.auto = $('#fAuto').checked; st.memo = $('#fMemo').value; st.taxType = $('#fTax').value;
@@ -511,7 +515,7 @@ function openStaff(sid){
           </tbody></table><button class="sm" id="rtAdd" style="margin-top:6px">＋ 単価を追加</button>
           <div class="small muted" style="margin-top:4px">適用開始月が空欄の行は「最初から」の単価として使います。</div></div>
         <div><label class="f">源泉徴収<select id="fTax">${Object.keys(TAX_LABEL).map(k => `<option value="${k}" ${(st.taxType||'none')===k?'selected':''}>${TAX_LABEL[k]}</option>`).join('')}</select></label>
-          <div class="small muted" style="margin-top:6px">乙欄：交通費を除いた支給額が88,000円未満なら3.063%で自動計算（以上の月は税額表で計算して入力）。非居住者：交通費を除いた支給額×20.42%。</div>
+          <div class="small muted" style="margin-top:6px">交通費を除いた支給額が、2025年支払分までは88,000円、2026年は105,000円、2027年からは111,000円未満なら、甲欄は0円・乙欄は3.063%で自動計算します。それ以上の月は税額表で計算して入力してください。非居住者は×20.42%。</div>
           <label class="f" style="margin-top:10px">メモ<textarea id="fMemo" rows="3">${esc(st.memo||'')}</textarea></label></div>
       </div>
       <div class="err" id="fErr"></div>
@@ -679,7 +683,7 @@ function updateMonthRows(){
     const yk = tr_.querySelector('[data-f=yk]'), tx = tr_.querySelector('[data-f=tax]'), tv = tr_.querySelector('[data-f=trx]');
     if(tv) tv.placeholder = c ? String(c.trAuto) : '';
     yk.placeholder = c ? (c.ykErr ? '要確認' : yenOrBlank(c.ykAuto) || '0') : '';
-    tx.placeholder = c ? (c.taxNote && !c.taxAuto ? (st.taxType==='manual' ? '入力' : '要入力') : String(c.taxAuto)) : '';
+    tx.placeholder = c ? (c.taxNote ? (st.taxType==='manual' ? '入力' : '要入力') : String(c.taxAuto)) : '';
     tx.title = c ? (TAX_LABEL[c.taxType] + (c.taxNote ? '：'+c.taxNote : '')) : TAX_LABEL[st.taxType||'none'];
     tx.style.borderColor = c && c.taxNote && c.taxType!=='manual' && !has((rec(curMonth,st.id)||{}).tax) ? 'var(--warn)' : '';
     yk.style.borderColor = c && c.ykErr && !has((rec(curMonth,st.id)||{}).yk) ? 'var(--warn)' : '';
@@ -1153,8 +1157,8 @@ function applyImport(plan){
       for(const o of obs){ const cur = staffRate(st, o.from); if(+cur.koma!==o.koma || +cur.tr!==o.tr){ st.rates = st.rates.filter(x => x.from!==o.from); st.rates.push(o); st.rates.sort((a,b) => a.from<b.from ? -1 : 1); } }
       const rows = []; for(const x of st.rates){ const last = rows[rows.length-1]; if(!last || +last.koma!==+x.koma || +last.tr!==+x.tr) rows.push(x); } st.rates = rows;
     }
-    if(st.imported && (st.taxType||'none')==='none'){
-      for(const it of items){ const base = (it.info.gross||0) - (it.info.a3||0); if(it.info.tax > 0 && base > 0){ const q = it.info.tax/base; if(q > 0.2 && q < 0.21) st.taxType = 'nonres'; else if(q > 0.029 && q < 0.032) st.taxType = 'otsu'; else st.taxType = 'manual'; } }
+    if(st.imported && (st.taxType||'none')==='none'){ st.taxType = 'kou';
+      for(const it of items){ const base = (it.info.gross||0) - (it.info.a3||0); if(it.info.tax > 0 && base > 0){ const q = it.info.tax/base; if(q > 0.2 && q < 0.21) st.taxType = 'nonres'; else if(q > 0.029 && q < 0.032) st.taxType = 'otsu'; } }
     }
     delete st.imported;
   }
