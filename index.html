@@ -64,7 +64,7 @@ input,select,textarea{color-scheme:dark;accent-color:var(--acc);background:#0a0f
 input:focus,select:focus{border-color:var(--acc);box-shadow:0 0 0 3px rgba(59,227,255,.15)}
 input[type=number]{font-family:var(--mono);text-align:right}
 input.cell{width:100%;min-width:80px;padding:6px 8px}
-button{font:inherit;cursor:pointer;border-radius:9px;padding:8px 14px;border:1px solid var(--line2);background:var(--panel2);color:var(--text);transition:.15s}
+button{white-space:nowrap;font:inherit;cursor:pointer;border-radius:9px;padding:8px 14px;border:1px solid var(--line2);background:var(--panel2);color:var(--text);transition:.15s}
 button:hover{border-color:var(--acc)}
 button.pri{background:linear-gradient(135deg,var(--acc),#53b6ff);color:#04111c;border:none;font-weight:700}
 button.pri:hover{filter:brightness(1.1)}
@@ -136,6 +136,7 @@ th.grp em{display:block;font-style:normal;font-size:11px;color:var(--sub);font-w
 .mt tr.ch th.nmh{text-align:left}
 .mt .gs{border-left:1px solid var(--line2)}
 .mt td.nm{overflow:hidden;text-overflow:ellipsis}
+.pdt{width:auto}.pdt td,.pdt th{padding:3px 3px;border-bottom:none}
 .slipwrap{background:#fff;border-radius:10px;padding:18px;color:#111}
 #print{display:none}
 .slip{-webkit-print-color-adjust:exact;print-color-adjust:exact;color:#111;background:#fff;font-family:'Noto Sans JP',sans-serif;width:150mm;margin:0 auto;font-size:12.5px;line-height:1.5}
@@ -260,7 +261,9 @@ function catFromAnnual(n){ if(n>=217) return 5; if(n>=169) return 4; if(n>=121) 
 function judge(st, d, k){
   const ws = k===0 ? st.hire : addMonths(d,-12); const we = addDays(d,-1);
   let sum = 0, miss = 0, n = 0;
-  for(let m = ym(ws); m <= ym(we) && n < 40; m = ymAdd(m,1)){ n++; const c = calc(m, st); if(!c) miss++; else sum += c.wd; }
+  for(let m = ym(ws); m <= ym(we) && n < 40; m = ymAdd(m,1)){ n++; const c = calc(m, st);
+    if(c) sum += c.wd;
+    else { const p = (st.past||{})[m]; if(p!=='' && p!=null && !isNaN(+p)) sum += +p; else miss++; } }
   /* 有給を取った日も「働く予定だった日」なので、年間の日数に含める */
   if(!miss) sum += S.leaves.filter(l => l.sid===st.id && ym(l.date) >= ym(ws) && ym(l.date) <= ym(we)).reduce((t,l) => t + (+l.days||0), 0);
   if(miss || !n) return {ok:false};
@@ -491,7 +494,7 @@ function openStaff(sid){
   const t0 = todayStr(), isRet = x => x.retire && x.retire < t0;
   const navList = isNew ? [] : S.staff.filter(x => !!isRet(x) === !!isRet(st));
   const navIdx = navList.findIndex(x => x.id===st.id);
-  const normSt = x => JSON.stringify({name:x.name, hire:x.hire, retire:x.retire||'', cat:String(x.cat), auto:!!x.auto, memo:x.memo||'', taxType:x.taxType||'none', ov:x.ov||{}, pre:x.pre||{},
+  const normSt = x => JSON.stringify({name:x.name, hire:x.hire, retire:x.retire||'', cat:String(x.cat), auto:!!x.auto, memo:x.memo||'', taxType:x.taxType||'none', ov:x.ov||{}, pre:x.pre||{}, past:x.past||{},
     rates:(x.rates||[]).filter(r => has(r.koma) || has(r.tr) || r.from).map(r => ({from:r.from||'2000-01', koma:+r.koma||0, tr:+r.tr||0}))});
   const orig = normSt(st);
   const readForm = () => { st.name = $('#fName').value.trim(); st.hire = okDate($('#fHire').value) ? $('#fHire').value : ''; st.retire = okDate($('#fRetire').value) ? $('#fRetire').value : ''; st.cat = $('#fCat').value; st.auto = $('#fAuto').checked; st.memo = $('#fMemo').value; st.taxType = $('#fTax').value;
@@ -528,6 +531,28 @@ function openStaff(sid){
     area.querySelectorAll('.pre').forEach(i => i.onchange = () => { st.pre = st.pre||{}; const v = i.value.trim(); if(v==='' || +v===0) delete st.pre[i.dataset.d]; else if(isNaN(+v) || +v<0){ i.style.borderColor='var(--bad)'; return; } else st.pre[i.dataset.d] = +v; drawLedger(); });
     area.querySelectorAll('.ovs').forEach(i => i.onchange = () => { st.ov = st.ov||{}; const o = st.ov[i.dataset.d] = st.ov[i.dataset.d]||{}; o.skip = i.checked; drawLedger(); });
   };
+  /* 明細より前の勤務日数（昔の付与日数の判定用） */
+  const firstDataMonth = () => { let f = null; for(const m in S.months) if(S.months[m][st.id] && (!f || m < f)) f = m; for(const m in S.days) if(S.days[m][st.id] && (!f || m < f)) f = m; return f; };
+  const drawPast = () => {
+    const area = $('#pastArea'); if(!area) return;
+    const hire = okDate($('#fHire') ? $('#fHire').value : st.hire) ? ($('#fHire') ? $('#fHire').value : st.hire) : st.hire;
+    const fd = firstDataMonth();
+    if(!hire || !fd || ym(hire) >= fd){ area.innerHTML = ''; return; }
+    const from = ym(hire), to = ymAdd(fd, -1), y0 = +from.slice(0,4), y1 = +to.slice(0,4);
+    st.past = st.past || {};
+    let rows = '';
+    for(let y = y0; y <= y1; y++){
+      rows += `<tr><td class="mono" style="white-space:nowrap">${y}年</td>` + Array.from({length:12}, (_,i) => { const m = `${y}-${pad(i+1)}`;
+        return m < from || m > to ? '<td></td>' : `<td><input class="cell pd" type="number" min="0" max="31" data-m="${m}" value="${esc(st.past[m]??'')}" style="width:52px;min-width:0;padding:5px 6px"></td>`; }).join('') + '</tr>';
+    }
+    area.innerHTML = `<div class="panel" style="margin-top:18px"><h2>明細より前の勤務日数（${jym(from)}〜${jym(to)}）</h2>
+      <div class="small muted" style="margin-bottom:8px">昔の有給の付与日数を計算するためだけに使います（給与の計算には使いません）。担当表などを見て、その月に出勤した日数を入れてください。有給を取った日がわかれば、その日も含めて数えます。わからない月は空欄のままで大丈夫です（その期間は「目安」で計算します）。</div>
+      <div style="overflow-x:auto"><table class="pdt"><thead><tr><th></th>${Array.from({length:12},(_,i)=>`<th style="text-align:center">${i+1}月</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div></div>`;
+    area.querySelectorAll('.pd').forEach(i => {
+      i.onchange = () => { const v = i.value.trim(); if(v!=='' && (isNaN(+v) || +v<0 || +v>31)){ i.style.borderColor = 'var(--bad)'; return; } i.style.borderColor = ''; if(v==='') delete st.past[i.dataset.m]; else st.past[i.dataset.m] = +v; clearMemo(); drawLedger(); };
+      i.onkeydown = e => { if(e.key==='Enter'){ e.preventDefault(); i.dispatchEvent(new Event('change')); const all = [...area.querySelectorAll('.pd')]; const n = all[all.indexOf(i)+1]; if(n){ n.focus(); n.select(); } } };
+    });
+  };
   /* 入力フォーム：単価の行を増やす・消すときだけ描き直す */
   const draw = () => {
     $('#modal').innerHTML = `
@@ -554,11 +579,13 @@ function openStaff(sid){
       </div>
       <div class="err" id="fErr"></div>
       <div class="row"><button class="pri" id="fSave">保存</button>${isNew ? '' : '<div class="spacer"></div><button class="danger" id="fDel">この講師を削除</button>'}</div>
+      <div id="pastArea"></div>
       <div id="ledgerArea"></div>`;
     $('#mClose').onclick = closeModal;
+    drawPast();
     $('#rtAdd').onclick = () => { readForm(); st.rates.push({from:ym(todayStr()), koma:'', tr:(st.rates[st.rates.length-1]||{}).tr||0}); draw(); };
     document.querySelectorAll('.rtDel').forEach(b => b.onclick = () => { readForm(); st.rates.splice(+b.dataset.i,1); draw(); });
-    ['#fHire','#fCat','#fAuto'].forEach(s => $(s).onchange = () => { readForm(); drawLedger(); });
+    ['#fHire','#fCat','#fAuto'].forEach(s => $(s).onchange = () => { readForm(); if(s==='#fHire') drawPast(); drawLedger(); });
     const doSave = () => {
       readForm();
       if(!st.name){ $('#fErr').textContent = '名前を入力してください'; return; }
