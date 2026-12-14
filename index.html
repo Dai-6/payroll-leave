@@ -201,6 +201,11 @@ function persist(sync=true){
   try{ localStorage.setItem(STORE_KEY, JSON.stringify(S)); }catch(e){ storageOK = false; toast('ブラウザに保存できませんでした'); }
   if(sync) scheduleSync();
 }
+/* 読み込みの直前の状態を控える（元に戻す用） */
+const UNDO_KEY = STORE_KEY + '-undo';
+function snapshot(reason){ try{ localStorage.setItem(UNDO_KEY, JSON.stringify({at:new Date().toISOString(), reason, data:S})); }catch(e){} }
+function getSnapshot(){ try{ return JSON.parse(localStorage.getItem(UNDO_KEY) || 'null'); }catch(e){ return null; } }
+function nowSummary(){ const n = S.staff.length, h = S.staff.filter(s => s.hire).length; return `講師${n}人（うち採用日入力済み${h}人）、有給の記録${S.leaves.length}件`; }
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2,7);
 const rec = (m, sid) => (S.months[m]||{})[sid];
 
@@ -305,7 +310,7 @@ function ledger(st, asOf){
     else { const left = daysBetween(t, cur.last); five = {cls: left<=60 ? 'bad':'warn', text:`あと${fmtDays(5-cur.taken)}日（${md(cur.last)}まで）`}; }
   }
   const missed = periods.filter(p => !p.current && p.taken < 5 && p.end > (S.settings.startDate || ''));
-  return {grants, uses, remain, exp, next, periods, five, missed, overs:uses.filter(u => u.over>0)};
+  return {grants, uses, remain, exp, next, periods, five, missed, overs:uses.filter(u => u.over>0 && u.l.date >= (S.settings.startDate||''))};
 }
 const fmtDays = n => (Math.round(n*10)/10).toString();
 
@@ -431,8 +436,9 @@ function vHome(){
   const soon = L.filter(x => x.L.exp && daysBetween(t, x.L.exp.date) <= 60);
   const soonDays = soon.reduce((s,x) => s + x.L.exp.amt, 0);
   let pm = ym(t); let sum = payMonthSum(ymAdd(pm,-1)); if(t > sum.dl) sum = payMonthSum(pm);
-  const rows = L.map(({st, L}) => `
-    <tr class="click" data-sid="${st.id}">
+  const rows = L.map(({st, L}, i) => `
+    <tr class="${sortMode ? '' : 'click'}" data-sid="${st.id}">
+      ${sortMode ? `<td style="white-space:nowrap"><button class="sm mv" data-sid="${st.id}" data-d="-1" ${i===0?'style="visibility:hidden"':''} aria-label="上へ">▲</button> <button class="sm mv" data-sid="${st.id}" data-d="1" ${i===L.length-1?'style="visibility:hidden"':''} aria-label="下へ">▼</button></td>` : ''}
       <td><b>${esc(st.name)}</b>${!st.hire ? ' <span class="tag warn">採用日を入力</span>' : ''}${L.overs.length ? ' <span class="tag bad">取得超過</span>' : ''}${L.missed.length ? ' <span class="tag bad">過去の年5日未達</span>' : ''}</td>
       <td class="muted">${jd(st.hire)}</td>
       <td><span class="tag">${st.auto ? '勤務実績で判定' : CAT_LABEL[st.cat||5]}</span></td>
@@ -442,17 +448,27 @@ function vHome(){
       <td><span class="tag ${L.five.cls}">${L.five.text}</span></td>
     </tr>`).join('');
   return `
-  <div class="row"><div><h1>ホーム</h1><p class="lead">${jdw(t)} 現在の状況です。講師の行をクリックすると、採用日・単価・有給の詳細を編集できます。</p></div><div class="spacer"></div><div class="row" style="flex-wrap:nowrap;gap:8px"><button id="goImport">エクセルから取り込む</button><button class="pri" id="addStaff">＋ 講師を追加</button></div></div>
+  <div class="row"><div><h1>ホーム</h1><p class="lead">${jdw(t)} 現在の状況です。講師の行をクリックすると、採用日・単価・有給の詳細を編集できます。</p></div><div class="spacer"></div><div class="row" style="flex-wrap:nowrap;gap:8px"><button id="sortBtn">${sortMode ? '並び替えを終わる' : '並び替え'}</button><button id="goImport">エクセルから取り込む</button><button class="pri" id="addStaff">＋ 講師を追加</button></div></div>
   <div class="cards">
     <div class="card"><div class="k">在籍講師</div><div class="v">${list.length}<span class="small muted"> 人</span></div><div class="s">退職者を除く</div></div>
     <div class="card ${fiveNg?'w':''}"><div class="k">年5日 未達成</div><div class="v" style="color:${fiveNg?'var(--warn)':'inherit'}">${fiveNg}<span class="small muted"> 人</span></div><div class="s">年10日以上付与の対象者</div></div>
     <div class="card ${soon.length?'b':''}"><div class="k">60日以内に失効</div><div class="v">${fmtDays(soonDays)}<span class="small muted"> 日</span></div><div class="s">${soon.length}人分</div></div>
     <div class="card"><div class="k">次の源泉税の納付</div><div class="v">¥${yen(sum.tax)}</div><div class="s" style="white-space:nowrap">期限 ${jdw(sum.dl)}<br>${jym(sum.payYm)}支払分</div></div>
   </div>
-  <div class="panel">${list.length ? `<table><thead><tr><th>講師</th><th>雇入れ日</th><th>区分</th><th class="n">残日数</th><th>次の付与</th><th>次の失効</th><th>年5日</th></tr></thead><tbody>${rows}</tbody></table>` : '<div class="empty">まだ講師が登録されていません。右上の「講師を追加」から登録してください。</div>'}</div>
+  <div class="panel">${list.length ? `${sortMode ? '<div class="note" style="margin:0 0 10px">▲▼で順番を入れ替えます。この順番は、勤務表・月別入力・給与明細などすべての画面に反映されます。</div>' : ''}<table><thead><tr>${sortMode ? '<th>順番</th>' : ''}<th>講師</th><th>雇入れ日</th><th>区分</th><th class="n">残日数</th><th>次の付与</th><th>次の失効</th><th>年5日</th></tr></thead><tbody>${rows}</tbody></table>` : '<div class="empty">まだ講師が登録されていません。右上の「講師を追加」から登録してください。</div>'}</div>
   ${S.staff.some(s => s.retire && s.retire < t) ? `<p class="small muted">退職者 ${S.staff.filter(s=>s.retire&&s.retire<t).map(s=>`<a href="#" data-sid="${s.id}" class="rlink" style="color:var(--sub)">${esc(s.name)}</a>`).join('・')}（管理簿の保存のため、データは残しています）</p>` : ''}`;
 }
+let sortMode = false;
 bind.home = () => {
+  $('#sortBtn').onclick = () => { sortMode = !sortMode; render(); };
+  document.querySelectorAll('.mv').forEach(b => b.onclick = e => {
+    e.stopPropagation();
+    const t = todayStr(), act = S.staff.filter(s => !s.retire || s.retire >= t);
+    const i = act.findIndex(s => s.id===b.dataset.sid), j = i + +b.dataset.d; if(j < 0 || j >= act.length) return;
+    const a = S.staff.indexOf(act[i]), c = S.staff.indexOf(act[j]);
+    [S.staff[a], S.staff[c]] = [S.staff[c], S.staff[a]];
+    persist(); render();
+  });
   $('#addStaff').onclick = () => openStaff(null);
   $('#goImport').onclick = () => go('settings');
   document.querySelectorAll('tr.click, a.rlink').forEach(r => r.onclick = e => { e.preventDefault(); openStaff(r.dataset.sid); });
@@ -484,7 +500,7 @@ function openStaff(sid){
         <td class="n">${g.skip ? '—' : fmtDays(g.days - g.used)}</td>
         <td class="muted">${jd(addDays(g.expiry,-1))}</td>
       </tr>`).join('');
-    const lrows = L.uses.slice().reverse().map(u => `<tr><td>${jdw(u.l.date)}</td><td class="n">${u.l.days}日</td><td class="small muted">${u.alloc.map(a => `${jd(a.date)}付与分から${a.x}日`).join('、') || '—'}</td><td>${u.over ? `<span class="tag bad">${u.over}日不足</span>` : ''}</td><td class="small">${esc(u.l.memo||'')}</td></tr>`).join('');
+    const lrows = L.uses.slice().reverse().map(u => `<tr><td>${jdw(u.l.date)}</td><td class="n">${u.l.days}日</td><td class="small muted">${u.alloc.map(a => `${jd(a.date)}付与分から${a.x}日`).join('、') || '—'}</td><td>${u.over ? (u.l.date < (S.settings.startDate||'') ? `<span class="tag" title="利用開始日より前の記録なので警告しません">${u.over}日不足（開始前）</span>` : `<span class="tag bad">${u.over}日不足</span>`) : ''}</td><td class="small">${esc(u.l.memo||'')}</td></tr>`).join('');
     const per = L.periods.map(p => `<span class="tag ${p.taken>=5?'ok':(p.current?'warn':'bad')}">${jd(p.start)}〜${jd(p.last)}：${fmtDays(p.taken)}日</span>`).join(' ');
     area.innerHTML = `
       <div class="panel" style="margin-top:18px"><h2>付与の記録</h2>
@@ -840,7 +856,7 @@ function vLeave(){
     return `<tr><td>${jdw(l.date)}${l.date>t?' <span class="tag acc">予定</span>':''}</td><td><b>${esc(st.name)}</b></td><td class="n">${l.days}日</td>
       <td class="n">${aw.ok ? yen2(aw.v) : '<span class="tag warn">データ不足</span>'}</td>
       <td class="n" style="color:var(--acc)">${aw.ok ? '¥'+yen(roundYen(aw.v*l.days)) : '—'}</td>
-      <td>${u && u.over ? `<span class="tag bad">${u.over}日不足</span>` : '<span class="tag ok">OK</span>'}</td>
+      <td>${u && u.over ? (l.date < (S.settings.startDate||'') ? `<span class="tag">開始前の記録</span>` : `<span class="tag bad">${u.over}日不足</span>`) : '<span class="tag ok">OK</span>'}</td>
       <td class="small">${esc(l.memo||'')}</td><td><button class="sm danger ldel" data-id="${l.id}">削除</button></td></tr>`;
   }).join('');
   const years = [...new Set([t.slice(0,4), ...S.leaves.map(l => l.date.slice(0,4))])].sort().reverse();
@@ -987,6 +1003,9 @@ function vSettings(){
     <div class="row"><button class="pri" id="xIn">明細のエクセルを選ぶ（複数可）</button><input type="file" id="xFile" accept=".xlsx" multiple style="display:none"></div>
     <div class="note">これまで使っていた「給料明細作成」のエクセルを読み込むと、講師の登録、月ごとの日数・時間・手当・所得税、コマ単価と交通費の履歴、手当の単価がまとめて入ります。何か月分でも一度に選べます。取り込んだ後、各講師の採用日（雇入れ日）を入れてください。</div>
   </div>
+  ${(() => { const sn = getSnapshot(); return sn ? `<div class="panel" style="border-color:rgba(255,181,71,.4)"><h2>読み込み前に戻す</h2>
+    <div class="row"><button id="uUndo">${esc(new Date(sn.at).toLocaleString('ja-JP'))} の「${esc(sn.reason)}」の直前に戻す</button><span class="small muted">その時点のデータ：講師${sn.data.staff.length}人、有給の記録${(sn.data.leaves||[]).length}件</span></div>
+    <div class="note">戻すと、今のデータは控えと入れ替わります（もう一度押せば今の状態に戻せます）。</div></div>` : ''; })()}
   <div class="panel"><h2>バックアップファイル</h2>
     <div class="row"><button id="bOut">バックアップを書き出す</button><button id="bIn">バックアップを読み込む</button><input type="file" id="bFile" accept=".json,application/json" style="display:none"></div>
     <div class="note">年度末など、ときどき書き出してUSBメモリなどに保存しておいてください。読み込むと、今のデータは置き換わります。</div>
@@ -1018,10 +1037,19 @@ bind.settings = () => {
   $('#xFile').onchange = async e => { const fs = [...e.target.files]; e.target.value = ''; if(fs.length) await importExcel(fs); };
   $('#bOut').onclick = () => { download(`有給管理バックアップ_${todayStr()}.json`, JSON.stringify(S, null, 1), 'application/json'); };
   $('#bIn').onclick = () => $('#bFile').click();
+  if($('#uUndo')) $('#uUndo').onclick = () => {
+    const sn = getSnapshot(); if(!sn) return;
+    if(!confirm(`「${sn.reason}」の直前（${new Date(sn.at).toLocaleString('ja-JP')}）の状態に戻します。よろしいですか？`)) return;
+    const cur = S, keep = S.settings;
+    S = Object.assign(EMPTY(), sn.data); S.settings = Object.assign({}, sn.data.settings||{}, {gasUrl:keep.gasUrl, gasKey:keep.gasKey, lastSync:keep.lastSync});
+    try{ localStorage.setItem(UNDO_KEY, JSON.stringify({at:new Date().toISOString(), reason:'「読み込み前に戻す」', data:cur})); }catch(e){}
+    persist(); render(); toast('元に戻しました');
+  };
   $('#bFile').onchange = async e => {
     const f = e.target.files[0]; if(!f) return;
     try{ const d = JSON.parse(await f.text()); if(!d || !Array.isArray(d.staff) || typeof d.months!=='object') throw 0;
-      if(!confirm(`講師${d.staff.length}人分のデータを読み込みます。今のデータは置き換わります。よろしいですか？`)) return;
+      if(!confirm(`講師${d.staff.length}人分のデータを読み込みます。\n\n今アプリに入っているデータ（${nowSummary()}）は、すべてこのファイルの内容に置き換わります。読み込んだ後に入力した採用日なども消えます。\n\n読み込む直前の状態は控えておくので、「読み込み前に戻す」で元に戻せます。\nよろしいですか？`)) return;
+      snapshot('バックアップの読み込み');
       const keep = S.settings; S = Object.assign(EMPTY(), d); S.settings = Object.assign({}, d.settings||{}, {gasUrl:keep.gasUrl, gasKey:keep.gasKey, lastSync:keep.lastSync});
       persist(); render(); toast('読み込みました');
     }catch(err){ toast('このファイルは読み込めません'); }
@@ -1189,6 +1217,7 @@ async function importExcel(files){
     (plan.newNames.length ? `\n新しく登録する講師（${plan.newNames.length}人）：${plan.newNames.join('、')}\n` : '') +
     (plan.overwrite ? `\nすでに入力済みの月のデータ ${plan.overwrite}件 は、エクセルの内容で上書きされます。\n` : '') + '\nよろしいですか？';
   if(!confirm(msg)) return;
+  snapshot('エクセルの取り込み');
   const diffs = applyImport(plan);
   render();
   openResult('読み込みが終わりました', [
@@ -1228,7 +1257,8 @@ async function pullFromSheet(){
     const res = await fetch(gasUrl + '?key=' + encodeURIComponent(gasKey)); const j = await res.json();
     if(!j.ok) throw new Error(j.error==='key' ? '合言葉が違います' : (j.error||''));
     if(!j.data){ toast('シートにまだデータがありません'); return; }
-    if(!confirm(`シートのデータ（講師${j.data.staff.length}人、${j.data.updatedAt ? new Date(j.data.updatedAt).toLocaleString('ja-JP')+'時点' : ''}）で置き換えます。よろしいですか？`)) return;
+    if(!confirm(`シートのデータ（講師${j.data.staff.length}人、${j.data.updatedAt ? new Date(j.data.updatedAt).toLocaleString('ja-JP')+'時点' : ''}）で置き換えます。\n今アプリに入っているデータ（${nowSummary()}）は置き換わります（「読み込み前に戻す」で戻せます）。よろしいですか？`)) return;
+    snapshot('シートからの復元');
     const keep = S.settings; S = Object.assign(EMPTY(), j.data); S.settings = Object.assign({}, j.data.settings||{}, {gasUrl:keep.gasUrl, gasKey:keep.gasKey, lastSync:keep.lastSync});
     persist(false); render(); toast('シートから復元しました');
   }catch(e){ toast('復元できませんでした ' + (e.message||'')); }
