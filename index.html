@@ -479,6 +479,13 @@ function openStaff(sid){
   const st = sid ? JSON.parse(JSON.stringify(S.staff.find(s => s.id===sid))) : {id:uid(), name:'', hire:'', retire:'', cat:'3', auto:true, ov:{}, memo:'', taxType:'kou', rates:[{from:'', koma:'', tr:0}]};
   const isNew = !sid;
   if(!st.rates || !st.rates.length) st.rates = [{from:'', koma:'', tr:0}];
+  /* 左右で講師を切り替える：ホームと同じ順番（在籍中どうし／退職者どうし） */
+  const t0 = todayStr(), isRet = x => x.retire && x.retire < t0;
+  const navList = isNew ? [] : S.staff.filter(x => !!isRet(x) === !!isRet(st));
+  const navIdx = navList.findIndex(x => x.id===st.id);
+  const normSt = x => JSON.stringify({name:x.name, hire:x.hire, retire:x.retire||'', cat:String(x.cat), auto:!!x.auto, memo:x.memo||'', taxType:x.taxType||'none', ov:x.ov||{}, pre:x.pre||{},
+    rates:(x.rates||[]).filter(r => has(r.koma) || has(r.tr) || r.from).map(r => ({from:r.from||'2000-01', koma:+r.koma||0, tr:+r.tr||0}))});
+  const orig = normSt(st);
   const readForm = () => { st.name = $('#fName').value.trim(); st.hire = okDate($('#fHire').value) ? $('#fHire').value : ''; st.retire = okDate($('#fRetire').value) ? $('#fRetire').value : ''; st.cat = $('#fCat').value; st.auto = $('#fAuto').checked; st.memo = $('#fMemo').value; st.taxType = $('#fTax').value;
     document.querySelectorAll('.rt').forEach(i => { const r = st.rates[+i.dataset.i]; const v = i.value.trim(); r[i.dataset.f] = i.dataset.f==='from' ? v : (v==='' ? '' : +v); }); };
   /* 付与の記録など：入力欄の外だけを描き直す（入力中の欄は触らない） */
@@ -516,7 +523,10 @@ function openStaff(sid){
   /* 入力フォーム：単価の行を増やす・消すときだけ描き直す */
   const draw = () => {
     $('#modal').innerHTML = `
-      <div class="row"><h1>${isNew ? '講師を追加' : esc(st.name)}</h1><div class="spacer"></div><button id="mClose">閉じる</button></div>
+      <div class="row"><h1>${isNew ? '講師を追加' : esc(st.name)}</h1><div class="spacer"></div>
+        ${navList.length > 1 ? `<button id="mPrev" aria-label="前の講師">◀ 前</button><span class="small muted mono">${navIdx+1} / ${navList.length}</span><button id="mNext" aria-label="次の講師">次 ▶</button>` : ''}
+        <button id="mClose">閉じる</button></div>
+      ${navList.length > 1 ? '<div class="small muted" style="margin-top:2px">◀▶（キーボードの←→でも可）で講師を切り替えます。変更があれば自動で保存してから移動します。</div>' : ''}
       <div class="grid4" style="margin-top:14px">
         <label class="f">名前<input id="fName" value="${esc(st.name)}" placeholder="山田 花子"></label>
         <label class="f">雇入れ日<input id="fHire" type="date" value="${esc(st.hire)}"></label>
@@ -541,7 +551,7 @@ function openStaff(sid){
     $('#rtAdd').onclick = () => { readForm(); st.rates.push({from:ym(todayStr()), koma:'', tr:(st.rates[st.rates.length-1]||{}).tr||0}); draw(); };
     document.querySelectorAll('.rtDel').forEach(b => b.onclick = () => { readForm(); st.rates.splice(+b.dataset.i,1); draw(); });
     ['#fHire','#fCat','#fAuto'].forEach(s => $(s).onchange = () => { readForm(); drawLedger(); });
-    $('#fSave').onclick = () => {
+    const doSave = () => {
       readForm();
       if(!st.name){ $('#fErr').textContent = '名前を入力してください'; return; }
       if(!st.hire){ $('#fErr').textContent = $('#fHire').value ? '雇入れ日が正しくありません（1950〜2100年）' : '雇入れ日を入力してください'; return; }
@@ -552,8 +562,17 @@ function openStaff(sid){
       if(new Set(st.rates.map(r => r.from)).size !== st.rates.length){ $('#fErr').textContent = '同じ適用開始月の単価が2つあります'; return; }
       st.rates = st.rates.map(r => ({from:r.from || '2000-01', koma:+r.koma||0, tr:+r.tr||0})).sort((a,b) => a.from<b.from?-1:1);
       const i = S.staff.findIndex(s => s.id===st.id); if(i>=0) S.staff[i] = st; else S.staff.push(st);
-      persist(); closeModal(); render(); toast('保存しました');
+      persist(); return true;
     };
+    $('#fSave').onclick = () => { if(doSave()){ closeModal(); render(); toast('保存しました'); } };
+    const move = d => {
+      readForm();
+      if(normSt(st) !== orig){ if(!doSave()) return; toast('保存しました'); }
+      const n = navList[(navIdx + d + navList.length) % navList.length];
+      render(); openStaff(n.id);
+    };
+    window._staffNav = navList.length > 1 ? move : null;
+    if($('#mPrev')){ $('#mPrev').onclick = () => move(-1); $('#mNext').onclick = () => move(1); }
     if(!isNew) $('#fDel').onclick = () => {
       if(!confirm(`${st.name} さんのデータ（給与・有給の記録を含む）をすべて削除します。\n退職した場合は削除せず「退職日」を入れてください（管理簿の保存義務があるため）。\n本当に削除しますか？`)) return;
       S.staff = S.staff.filter(s => s.id!==st.id); S.leaves = S.leaves.filter(l => l.sid!==st.id);
@@ -564,7 +583,7 @@ function openStaff(sid){
   };
   draw(); $('#modalBg').classList.add('on');
 }
-function closeModal(){ $('#modalBg').classList.remove('on'); }
+function closeModal(){ $('#modalBg').classList.remove('on'); window._staffNav = null; }
 
 /* --- 勤務表 --- */
 const LAYERS = [
@@ -1267,7 +1286,13 @@ async function pullFromSheet(){
 /* ========== 起動 ========== */
 document.querySelectorAll('.nav').forEach(b => b.onclick = () => go(b.dataset.view));
 $('#modalBg').onclick = e => { if(e.target.id==='modalBg') closeModal(); };
-document.addEventListener('keydown', e => { if(e.key==='Escape') closeModal(); });
+document.addEventListener('keydown', e => {
+  if(e.key==='Escape') closeModal();
+  if((e.key==='ArrowLeft' || e.key==='ArrowRight') && window._staffNav && $('#modalBg').classList.contains('on')){
+    const a = document.activeElement; if(a && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) return;
+    e.preventDefault(); window._staffNav(e.key==='ArrowLeft' ? -1 : 1);
+  }
+});
 load(); go('home'); setSync(S.settings.lastSync ? 'ok' : '');
 </script>
 </body>
