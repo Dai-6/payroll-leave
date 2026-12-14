@@ -258,25 +258,44 @@ function taxDeadline(pay){ let s = ymAdd(ym(pay),1)+'-10'; while(!isBiz(s)) s = 
 const GRANT = {5:[10,11,12,14,16,18,20],4:[7,8,9,10,12,13,15],3:[5,6,6,8,9,10,11],2:[3,4,4,5,6,6,7],1:[1,2,2,2,3,3,3]};
 const CAT_LABEL = {5:'週5日以上',4:'週4日',3:'週3日',2:'週2日',1:'週1日',0:'付与なし'};
 function catFromAnnual(n){ if(n>=217) return 5; if(n>=169) return 4; if(n>=121) return 3; if(n>=73) return 2; if(n>=48) return 1; return 0; }
+/* 付与日数の判定：実際の勤務日数（＋有給を取った日数）だけで決める
+   ・初回（入社6か月）：その6か月の日数×2
+   ・2回目以降：付与日までの1年間の日数。1年分そろわなければ直近6か月×2、それもなければある月から推定 */
+function monthDays(st, m){
+  const c = calc(m, st);
+  if(c) return c.wd + S.leaves.filter(l => l.sid===st.id && ym(l.date)===m).reduce((t,l) => t + (+l.days||0), 0);
+  const p = (st.past||{})[m]; if(p!=='' && p!=null && !isNaN(+p)) return +p;
+  return null;
+}
+function sumMonths(st, from, to){
+  let sum = 0, n = 0, have = 0;
+  for(let m = from; m <= to && n < 40; m = ymAdd(m,1)){ n++; const v = monthDays(st, m); if(v!=null){ sum += v; have++; } }
+  return {sum, n, have};
+}
 function judge(st, d, k){
-  const ws = k===0 ? st.hire : addMonths(d,-12); const we = addDays(d,-1);
-  let sum = 0, miss = 0, n = 0;
-  for(let m = ym(ws); m <= ym(we) && n < 40; m = ymAdd(m,1)){ n++; const c = calc(m, st);
-    if(c) sum += c.wd;
-    else { const p = (st.past||{})[m]; if(p!=='' && p!=null && !isNaN(+p)) sum += +p; else miss++; } }
-  /* 有給を取った日も「働く予定だった日」なので、年間の日数に含める */
-  if(!miss) sum += S.leaves.filter(l => l.sid===st.id && ym(l.date) >= ym(ws) && ym(l.date) <= ym(we)).reduce((t,l) => t + (+l.days||0), 0);
-  if(miss || !n) return {ok:false};
-  const annual = Math.round(sum * 365 / daysBetween(ws, d));
-  return {ok:true, annual, cat:catFromAnnual(annual)};
+  const last = ym(addDays(d,-1));
+  let annual = null, src = '';
+  if(k===0){
+    const r = sumMonths(st, ym(st.hire), last);
+    if(r.have===r.n && r.n){ annual = r.sum*2; src = '実績（6か月×2）'; }
+    else if(r.have){ annual = Math.round(r.sum*12/r.have); src = `実績（${r.have}か月分から推定）`; }
+  } else {
+    const y = sumMonths(st, ym(addMonths(d,-12)), last);
+    const h = sumMonths(st, ym(addMonths(d,-6)), last);
+    if(y.have===y.n){ annual = y.sum; src = '実績（1年）'; }
+    else if(h.have===h.n){ annual = h.sum*2; src = '実績（直近6か月×2）'; }
+    else if(y.have){ annual = Math.round(y.sum*12/y.have); src = `実績（${y.have}か月分から推定）`; }
+  }
+  if(annual==null) return {ok:false};
+  return {ok:true, annual, cat:catFromAnnual(annual), src};
 }
 function grantInfo(st, d, k){
-  const idx = Math.min(k,6); let cat = +st.cat || 5, src = '設定', annual = null;
-  if(st.auto){ const j = judge(st,d,k); if(j.ok){ cat = j.cat; src = '実績'; annual = j.annual; } else src = '設定（実績不足）'; }
+  const idx = Math.min(k,6); let cat = 0, src = '勤務日数のデータなし', annual = null;
+  const j = judge(st,d,k); if(j.ok){ cat = j.cat; src = j.src; annual = j.annual; }
   const base = cat>0 ? GRANT[cat][idx] : 0;
   const ov = (st.ov||{})[d] || {};
   const hasOv = ov.days!==undefined && ov.days!==null && ov.days!=='';
-  return {date:d, k, years:k+0.5, cat, src, annual, base, days: hasOv ? +ov.days : base, ovDays: hasOv ? ov.days : '', skip:!!ov.skip, expiry:addMonths(d,24)};
+  return {date:d, k, years:k+0.5, cat, src, annual, nodata:!j.ok, base, days: hasOv ? +ov.days : base, ovDays: hasOv ? ov.days : '', skip:!!ov.skip, expiry:addMonths(d,24)};
 }
 function ledger(st, asOf){
   const t = asOf || todayStr();
@@ -452,7 +471,6 @@ function vHome(){
       ${sortMode ? `<td style="white-space:nowrap"><button class="sm mv" data-sid="${st.id}" data-d="-1" ${i===0?'style="visibility:hidden"':''} aria-label="上へ">▲</button> <button class="sm mv" data-sid="${st.id}" data-d="1" ${i===L.length-1?'style="visibility:hidden"':''} aria-label="下へ">▼</button></td>` : ''}
       <td><b>${esc(st.name)}</b>${!st.hire ? ' <span class="tag warn">採用日を入力</span>' : ''}${L.overs.length ? ' <span class="tag bad">取得超過</span>' : ''}${L.missed.length ? ' <span class="tag bad">過去の年5日未達</span>' : ''}</td>
       <td class="muted">${jd(st.hire)}</td>
-      <td><span class="tag">${st.auto ? '勤務実績で判定' : CAT_LABEL[st.cat||5]}</span></td>
       <td class="n" style="font-size:16px;color:var(--acc)">${fmtDays(L.remain)}<span class="muted small"> 日</span></td>
       <td>${L.next ? `${jd(L.next.date)} <span class="muted small">+${L.next.skip ? 0 : L.next.days}日</span>` : '—'}</td>
       <td>${L.exp ? `<span class="${daysBetween(t,L.exp.date)<=60?'tag warn':''}">${jd(L.exp.date)}・${fmtDays(L.exp.amt)}日</span>` : '<span class="muted">—</span>'}</td>
@@ -466,7 +484,7 @@ function vHome(){
     <div class="card ${soon.length?'b':''}"><div class="k">60日以内に失効</div><div class="v">${fmtDays(soonDays)}<span class="small muted"> 日</span></div><div class="s">${soon.length}人分</div></div>
     <div class="card"><div class="k">次の源泉税の納付</div><div class="v">¥${yen(sum.tax)}</div><div class="s" style="white-space:nowrap">期限 ${jdw(sum.dl)}<br>${jym(sum.payYm)}支払分</div></div>
   </div>
-  <div class="panel">${list.length ? `${sortMode ? '<div class="note" style="margin:0 0 10px">▲▼で順番を入れ替えます。この順番は、勤務表・月別入力・給与明細などすべての画面に反映されます。</div>' : ''}<table><thead><tr>${sortMode ? '<th>順番</th>' : ''}<th>講師</th><th>雇入れ日</th><th>区分</th><th class="n">残日数</th><th>次の付与</th><th>次の失効</th><th>年5日</th></tr></thead><tbody>${rows}</tbody></table>` : '<div class="empty">まだ講師が登録されていません。右上の「講師を追加」から登録してください。</div>'}</div>
+  <div class="panel">${list.length ? `${sortMode ? '<div class="note" style="margin:0 0 10px">▲▼で順番を入れ替えます。この順番は、勤務表・月別入力・給与明細などすべての画面に反映されます。</div>' : ''}<table><thead><tr>${sortMode ? '<th>順番</th>' : ''}<th>講師</th><th>雇入れ日</th><th class="n">残日数</th><th>次の付与</th><th>次の失効</th><th>年5日</th></tr></thead><tbody>${rows}</tbody></table>` : '<div class="empty">まだ講師が登録されていません。右上の「講師を追加」から登録してください。</div>'}</div>
   ${S.staff.some(s => s.retire && s.retire < t) ? `<p class="small muted">退職者 ${S.staff.filter(s=>s.retire&&s.retire<t).map(s=>`<a href="#" data-sid="${s.id}" class="rlink" style="color:var(--sub)">${esc(s.name)}</a>`).join('・')}（管理簿の保存のため、データは残しています）</p>` : ''}`;
 }
 let sortMode = false;
@@ -494,22 +512,21 @@ function openStaff(sid){
   const t0 = todayStr(), isRet = x => x.retire && x.retire < t0;
   const navList = isNew ? [] : S.staff.filter(x => !!isRet(x) === !!isRet(st));
   const navIdx = navList.findIndex(x => x.id===st.id);
-  const normSt = x => JSON.stringify({name:x.name, hire:x.hire, retire:x.retire||'', cat:String(x.cat), auto:!!x.auto, memo:x.memo||'', taxType:x.taxType||'none', ov:x.ov||{}, pre:x.pre||{}, past:x.past||{},
+  const normSt = x => JSON.stringify({name:x.name, hire:x.hire, retire:x.retire||'', memo:x.memo||'', taxType:x.taxType||'none', ov:x.ov||{}, pre:x.pre||{}, past:x.past||{},
     rates:(x.rates||[]).filter(r => has(r.koma) || has(r.tr) || r.from).map(r => ({from:r.from||'2000-01', koma:+r.koma||0, tr:+r.tr||0}))});
   const orig = normSt(st);
-  const readForm = () => { st.name = $('#fName').value.trim(); st.hire = okDate($('#fHire').value) ? $('#fHire').value : ''; st.retire = okDate($('#fRetire').value) ? $('#fRetire').value : ''; st.cat = $('#fCat').value; st.auto = $('#fAuto').checked; st.memo = $('#fMemo').value; st.taxType = $('#fTax').value;
+  const readForm = () => { st.name = $('#fName').value.trim(); st.hire = okDate($('#fHire').value) ? $('#fHire').value : ''; st.retire = okDate($('#fRetire').value) ? $('#fRetire').value : ''; st.memo = $('#fMemo').value; st.taxType = $('#fTax').value;
     document.querySelectorAll('.rt').forEach(i => { const r = st.rates[+i.dataset.i]; const v = i.value.trim(); r[i.dataset.f] = i.dataset.f==='from' ? v : (v==='' ? '' : +v); }); };
   /* 付与の記録など：入力欄の外だけを描き直す（入力中の欄は触らない） */
   const drawLedger = () => {
     const area = $('#ledgerArea'); if(!area) return;
-    $('#fCatLabel').textContent = st.auto ? '実績が足りないときの目安' : '週の所定労働日数';
     const L = st.hire ? ledger(st) : null;
     if(!L){ area.innerHTML = '<div class="note">雇入れ日を入れると、付与の記録が表示されます。</div>'; return; }
     const grows = L.grants.map(g => `
       <tr>
         <td>${jd(g.date)}${g.future ? ' <span class="tag acc">予定</span>' : ''}</td>
         <td class="n">${g.years}年</td>
-        <td class="small">${CAT_LABEL[g.cat]}<br><span class="muted">${g.src}${g.annual!=null ? `・年${g.annual}日` : ''}</span></td>
+        <td class="small">${g.nodata ? '<span class="tag warn">データなし</span>' : CAT_LABEL[g.cat]}<br><span class="muted">${g.src}${g.annual!=null ? `・年${g.annual}日` : ''}</span></td>
         <td class="n">${g.base}</td>
         <td><input type="number" step="0.5" min="0" class="cell ovd" data-d="${g.date}" value="${esc(g.ovDays)}" placeholder="自動" style="width:80px"></td>
         <td><input type="checkbox" class="ovs" data-d="${g.date}" ${g.skip?'checked':''}></td>
@@ -533,6 +550,7 @@ function openStaff(sid){
   };
   /* 明細より前の勤務日数（昔の付与日数の判定用） */
   const firstDataMonth = () => { let f = null; for(const m in S.months) if(S.months[m][st.id] && (!f || m < f)) f = m; for(const m in S.days) if(S.days[m][st.id] && (!f || m < f)) f = m; return f; };
+  let pastOpen = false;
   const drawPast = () => {
     const area = $('#pastArea'); if(!area) return;
     const hire = okDate($('#fHire') ? $('#fHire').value : st.hire) ? ($('#fHire') ? $('#fHire').value : st.hire) : st.hire;
@@ -540,14 +558,22 @@ function openStaff(sid){
     if(!hire || !fd || ym(hire) >= fd){ area.innerHTML = ''; return; }
     const from = ym(hire), to = ymAdd(fd, -1), y0 = +from.slice(0,4), y1 = +to.slice(0,4);
     st.past = st.past || {};
+    const total = (() => { let n = 0; for(let m = from; m <= to; m = ymAdd(m,1)) n++; return n; })();
+    const filled = Object.keys(st.past).filter(m => m >= from && m <= to).length;
+    if(filled && !pastOpen){
+      area.innerHTML = `<div class="panel" style="margin-top:18px;padding:12px 18px"><div class="row"><span>明細より前の勤務日数（${jym(from)}〜${jym(to)}）</span><span class="tag ${filled===total?'ok':'warn'}">${filled===total ? '入力済み' : `${filled} / ${total}か月 入力済み`}</span><div class="spacer"></div><button class="sm" id="pastOpen">表示して編集</button></div></div>`;
+      $('#pastOpen').onclick = () => { pastOpen = true; drawPast(); };
+      return;
+    }
     let rows = '';
     for(let y = y0; y <= y1; y++){
       rows += `<tr><td class="mono" style="white-space:nowrap">${y}年</td>` + Array.from({length:12}, (_,i) => { const m = `${y}-${pad(i+1)}`;
         return m < from || m > to ? '<td></td>' : `<td><input class="cell pd" type="number" min="0" max="31" data-m="${m}" value="${esc(st.past[m]??'')}" style="width:52px;min-width:0;padding:5px 6px"></td>`; }).join('') + '</tr>';
     }
-    area.innerHTML = `<div class="panel" style="margin-top:18px"><h2>明細より前の勤務日数（${jym(from)}〜${jym(to)}）</h2>
-      <div class="small muted" style="margin-bottom:8px">昔の有給の付与日数を計算するためだけに使います（給与の計算には使いません）。担当表などを見て、その月に出勤した日数を入れてください。有給を取った日がわかれば、その日も含めて数えます。わからない月は空欄のままで大丈夫です（その期間は「目安」で計算します）。</div>
+    area.innerHTML = `<div class="panel" style="margin-top:18px"><div class="row" style="margin-bottom:6px"><h2 style="margin:0">明細より前の勤務日数（${jym(from)}〜${jym(to)}）</h2><div class="spacer"></div>${filled ? '<button class="sm" id="pastClose">たたむ</button>' : ''}</div>
+      <div class="small muted" style="margin-bottom:8px">昔の有給の付与日数を計算するためだけに使います（給与の計算には使いません）。担当表などを見て、その月に出勤した日数を入れてください。有給を取った日がわかれば、その日も含めて数えます。わからない月は空欄のままで大丈夫です（1年分そろわない付与は、直近6か月×2、それもなければ入っている月から推定して計算します）。</div>
       <div style="overflow-x:auto"><table class="pdt"><thead><tr><th></th>${Array.from({length:12},(_,i)=>`<th style="text-align:center">${i+1}月</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div></div>`;
+    if($('#pastClose')) $('#pastClose').onclick = () => { pastOpen = false; drawPast(); };
     area.querySelectorAll('.pd').forEach(i => {
       i.onchange = () => { const v = i.value.trim(); if(v!=='' && (isNaN(+v) || +v<0 || +v>31)){ i.style.borderColor = 'var(--bad)'; return; } i.style.borderColor = ''; if(v==='') delete st.past[i.dataset.m]; else st.past[i.dataset.m] = +v; clearMemo(); drawLedger(); };
       i.onkeydown = e => { if(e.key==='Enter'){ e.preventDefault(); i.dispatchEvent(new Event('change')); const all = [...area.querySelectorAll('.pd')]; const n = all[all.indexOf(i)+1]; if(n){ n.focus(); n.select(); } } };
@@ -564,9 +590,8 @@ function openStaff(sid){
         <label class="f">名前<input id="fName" value="${esc(st.name)}" placeholder="山田 花子"></label>
         <label class="f">雇入れ日<input id="fHire" type="date" value="${esc(st.hire)}"></label>
         <label class="f">退職日（在籍中は空欄）<input id="fRetire" type="date" value="${esc(st.retire)}"></label>
-        <label class="f"><span id="fCatLabel"></span><select id="fCat">${[5,4,3,2,1].map(c => `<option value="${c}" ${String(st.cat)===String(c)?'selected':''}>${c===5?'週5日以上（年217日以上）':`${CAT_LABEL[c]}（年${{4:'169〜216',3:'121〜168',2:'73〜120',1:'48〜72'}[c]}日）`}</option>`).join('')}</select></label>
+        <div class="small muted" style="align-self:end;padding-bottom:6px">有給の付与日数は、実際の勤務日数（＋有給を取った日数）から自動で決まります。</div>
       </div>
-      <label style="display:flex;gap:8px;align-items:center;margin-top:10px;font-size:13px"><input type="checkbox" id="fAuto" ${st.auto?'checked':''}> 付与日数を、実際に勤務した日数から判定する（シフト制の人はオン。初回は入社から6か月、2回目以降は付与日までの1年間の勤務日数＋有給を取った日数で判定します）</label>
       <div class="grid2" style="margin-top:12px">
         <div><div class="small muted" style="margin-bottom:4px">コマ単価・交通費の履歴（昇給したら行を追加）</div>
           <table><thead><tr><th>適用開始月</th><th>コマ単価（円）</th><th>交通費／日（円）</th><th></th></tr></thead><tbody>
@@ -585,7 +610,7 @@ function openStaff(sid){
     drawPast();
     $('#rtAdd').onclick = () => { readForm(); st.rates.push({from:ym(todayStr()), koma:'', tr:(st.rates[st.rates.length-1]||{}).tr||0}); draw(); };
     document.querySelectorAll('.rtDel').forEach(b => b.onclick = () => { readForm(); st.rates.splice(+b.dataset.i,1); draw(); });
-    ['#fHire','#fCat','#fAuto'].forEach(s => $(s).onchange = () => { readForm(); if(s==='#fHire') drawPast(); drawLedger(); });
+    $('#fHire').onchange = () => { readForm(); drawPast(); drawLedger(); };
     const doSave = () => {
       readForm();
       if(!st.name){ $('#fErr').textContent = '名前を入力してください'; return; }
@@ -1114,7 +1139,7 @@ bind.settings = () => {
     clearMemo(); const rows = monthlyRows();
     csvDownload(`月別データ_${todayStr()}.csv`, rows);
   };
-  $('#cStaff').onclick = () => csvDownload(`講師名簿_${todayStr()}.csv`, [['講師','雇入れ日','退職日','週の所定労働日数','実績判定','メモ'], ...S.staff.map(s => [s.name, s.hire, s.retire||'', CAT_LABEL[s.cat||5], s.auto?'する':'しない', s.memo||''])]);
+  $('#cStaff').onclick = () => csvDownload(`講師名簿_${todayStr()}.csv`, [['講師','雇入れ日','退職日','源泉徴収','現在のコマ単価','交通費/日','メモ'], ...S.staff.map(s => { const r = staffRate(s, ym(todayStr())); return [s.name, s.hire, s.retire||'', TAX_LABEL[s.taxType||'none'], r.koma, r.tr, s.memo||'']; })]);
 };
 function monthlyRows(){
   const rows = [['勤務月','支払日','講師','勤務コマ数','勤務日数','①講師業務','②日次手当','③交通費','④その他業務','⑤その他手当','⑥有給手当','総支給額','支給額(交通費除く)','所得税','差引支給額']];
