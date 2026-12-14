@@ -556,7 +556,6 @@ const LAYERS = [
   {k:'h3', label:'事務作業',      unit:'時間'},
   {k:'h1', label:'研修会参加',    unit:'時間'},
   {k:'h2', label:'イベント・販促', unit:'時間'},
-  {k:'o',  label:'その他出勤',    unit:'',    toggle:true},
   {k:'tr', label:'交通費',        unit:'円'},
 ];
 let dayMonth = ymAdd(ym(todayStr()), -1), layer = 'k';
@@ -582,7 +581,7 @@ function vDays(){
     <div class="spacer"></div>
     <div class="seg">${LAYERS.map(x => `<button class="sg${x.k===layer?' on':''}" data-l="${x.k}">${x.label}</button>`).join('')}</div>
   </div>
-  <div class="small muted" style="margin:-2px 0 10px">${{k:'その日に担当したコマ数（0〜5）を入力。',h3:'その日の事務作業の時間を入力（0.5時間単位も可）。',h1:'その日の研修会参加の時間を入力。',h2:'その日のイベント対応・販促活動の時間を入力。',o:'授業も時間入力もないけれど出勤した日をクリックで○にします（その他出勤日）。時間を入れた日は自動でその他出勤日になります。',tr:'交通費を日ごとに払う人だけ入力。入力した月は、日額×勤務日数ではなくこの合計を使います。'}[layer]} 矢印キー・Enterで移動できます。<span style="color:var(--acc)">■</span> は有給の日。</div>
+  <div class="small muted" style="margin:-2px 0 10px">${{k:'その日に担当したコマ数（0〜5）を入力。',h3:'その日の事務作業の時間を入力（0.5時間単位も可）。授業がなく時間だけ入れた日は、自動で「その他出勤日」になります。',h1:'その日の研修会参加の時間を入力。授業がなく時間だけ入れた日は、自動で「その他出勤日」になります。',h2:'その日のイベント対応・販促活動の時間を入力。授業がなく時間だけ入れた日は、自動で「その他出勤日」になります。',o:'授業も時間入力もないけれど出勤した日をクリックで○にします（その他出勤日）。時間を入れた日は自動でその他出勤日になります。',tr:'交通費を日ごとに払う人だけ入力。入力した月は、日額×勤務日数ではなくこの合計を使います。'}[layer]} 矢印キー・Enterで移動できます。<span style="color:var(--acc)">■</span> は有給の日。</div>
   <div class="panel" style="overflow-x:auto;padding:12px">${list.length ? `
     <table class="dg" style="width:${110+nd*31+60}px"><colgroup><col style="width:110px">${'<col class="dd">'.repeat(nd)}<col style="width:60px"></colgroup><thead>
       <tr><th class="nm">講師</th>${dates.map((d,i) => `<th style="color:${hol(d)}">${i+1}</th>`).join('')}<th class="n">合計</th></tr>
