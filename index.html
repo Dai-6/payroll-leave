@@ -1,0 +1,1241 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>給与・有給管理</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#080b12; --panel:#0f1420; --panel2:#141b2a; --line:#1f2839; --line2:#2b3650;
+  --text:#e7ecf6; --sub:#8a95ad; --dim:#5b6680;
+  --acc:#3be3ff; --acc2:#8f7cff; --ok:#3ee08f; --warn:#ffb547; --bad:#ff5d73;
+  --mono:'Inter','Noto Sans JP',system-ui,sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{font-variant-numeric:tabular-nums;background:var(--bg);color:var(--text);font-family:'Noto Sans JP',system-ui,sans-serif;font-size:14px;line-height:1.6;
+  background-image:radial-gradient(1200px 600px at 85% -10%,rgba(143,124,255,.10),transparent 60%),radial-gradient(900px 500px at -10% 110%,rgba(59,227,255,.07),transparent 60%);background-attachment:fixed}
+.app{display:grid;grid-template-columns:230px 1fr;min-height:100vh}
+aside{background:rgba(10,14,22,.85);border-right:1px solid var(--line);padding:22px 14px;display:flex;flex-direction:column;gap:2px;overflow-y:auto;position:sticky;top:0;height:100vh}
+.logo{display:flex;align-items:center;gap:10px;padding:0 8px 22px}
+.logo-mark{width:34px;height:34px;border-radius:10px;background:linear-gradient(135deg,var(--acc),var(--acc2));display:grid;place-items:center;color:#06101a;font-weight:700;font-size:16px;box-shadow:0 0 24px rgba(59,227,255,.35)}
+.logo-t{font-weight:700;font-size:17px;letter-spacing:.08em;background:linear-gradient(90deg,var(--acc),var(--acc2));-webkit-background-clip:text;background-clip:text;color:transparent}
+.logo-s{font-size:11px;color:var(--sub);letter-spacing:.12em}
+.nav{all:unset;cursor:pointer;display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;color:var(--sub);font-size:14px;transition:.15s}
+.nav:hover{background:var(--panel2);color:var(--text)}
+.nav.on{background:linear-gradient(90deg,rgba(59,227,255,.14),rgba(143,124,255,.06));color:var(--text);box-shadow:inset 2px 0 0 var(--acc)}
+.nav .ic{width:18px;text-align:center;opacity:.9;font-family:var(--mono)}
+.navh{font-size:11px;color:var(--dim);letter-spacing:.12em;padding:14px 12px 4px}
+.aside-foot{margin-top:auto;font-size:12px;color:var(--sub);padding:10px 8px;border-top:1px solid var(--line)}
+.sync{display:flex;align-items:center;gap:8px}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--dim)}
+.dot.ok{background:var(--ok);box-shadow:0 0 8px var(--ok)} .dot.busy{background:var(--warn);box-shadow:0 0 8px var(--warn)} .dot.err{background:var(--bad);box-shadow:0 0 8px var(--bad)}
+main{padding:28px 34px 60px;min-width:0}
+h1{font-size:22px;margin:0 0 4px;font-weight:700;letter-spacing:.03em}
+.lead{color:var(--sub);margin:0 0 22px;font-size:13px}
+.row{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.spacer{flex:1}
+.cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-bottom:22px}
+.card{background:linear-gradient(180deg,var(--panel2),var(--panel));border:1px solid var(--line);border-radius:14px;padding:16px 18px;position:relative;overflow:hidden}
+.card::before{content:"";position:absolute;inset:0 0 auto 0;height:2px;background:linear-gradient(90deg,var(--acc),transparent)}
+.card.w::before{background:linear-gradient(90deg,var(--warn),transparent)}
+.card.b::before{background:linear-gradient(90deg,var(--bad),transparent)}
+.card .k{font-size:12px;color:var(--sub);letter-spacing:.05em}
+.card .v{font-family:var(--mono);font-size:26px;font-weight:600;margin-top:4px}
+.card .s{font-size:12px;color:var(--sub)}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px;margin-bottom:18px}
+.panel h2{font-size:15px;margin:0 0 12px;font-weight:500;color:var(--text)}
+table{width:100%;border-collapse:collapse}
+th{font-size:12px;font-weight:500;color:var(--sub);text-align:left;padding:8px 10px;border-bottom:1px solid var(--line2);white-space:nowrap}
+td{padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:middle}
+tr.click{cursor:pointer} tr.click:hover td{background:rgba(59,227,255,.04)}
+td.n,th.n{text-align:right;font-family:var(--mono)}
+tfoot td{font-weight:600;border-top:1px solid var(--line2);border-bottom:none;color:var(--acc)}
+.tag{display:inline-block;font-size:12px;padding:2px 9px;border-radius:99px;border:1px solid var(--line2);color:var(--sub);white-space:nowrap}
+.tag.ok{color:var(--ok);border-color:rgba(62,224,143,.35);background:rgba(62,224,143,.08)}
+.tag.warn{color:var(--warn);border-color:rgba(255,181,71,.35);background:rgba(255,181,71,.08)}
+.tag.bad{color:var(--bad);border-color:rgba(255,93,115,.4);background:rgba(255,93,115,.08)}
+.tag.acc{color:var(--acc);border-color:rgba(59,227,255,.35);background:rgba(59,227,255,.08)}
+.muted{color:var(--sub)} .small{font-size:12px}
+.mono{font-family:var(--mono)}
+input,select,textarea{color-scheme:dark;accent-color:var(--acc);background:#0a0f19;border:1px solid var(--line2);color:var(--text);border-radius:8px;padding:8px 10px;font:inherit;outline:none}
+input:focus,select:focus{border-color:var(--acc);box-shadow:0 0 0 3px rgba(59,227,255,.15)}
+input[type=number]{font-family:var(--mono);text-align:right}
+input.cell{width:100%;min-width:80px;padding:6px 8px}
+button{font:inherit;cursor:pointer;border-radius:9px;padding:8px 14px;border:1px solid var(--line2);background:var(--panel2);color:var(--text);transition:.15s}
+button:hover{border-color:var(--acc)}
+button.pri{background:linear-gradient(135deg,var(--acc),#53b6ff);color:#04111c;border:none;font-weight:700}
+button.pri:hover{filter:brightness(1.1)}
+button.danger{color:var(--bad);border-color:rgba(255,93,115,.4)}
+button.sm{padding:4px 10px;font-size:12px}
+label.f{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--sub)}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.grid4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.err{color:var(--bad);font-size:12px;min-height:16px}
+.big{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.big .bx{background:#0a0f19;border:1px solid var(--line2);border-radius:12px;padding:14px}
+.big .bx .k{font-size:12px;color:var(--sub)} .big .bx .v{font-family:var(--mono);font-size:24px;font-weight:600;color:var(--acc)}
+.modal-bg{position:fixed;inset:0;background:rgba(2,4,8,.7);backdrop-filter:blur(4px);display:none;align-items:flex-start;justify-content:center;padding:40px 20px;overflow:auto;z-index:10}
+.modal-bg.on{display:flex}
+.modal{background:var(--panel);border:1px solid var(--line2);border-radius:16px;width:min(980px,100%);padding:22px;box-shadow:0 20px 60px rgba(0,0,0,.6)}
+.toast{position:fixed;right:24px;bottom:24px;background:var(--panel2);border:1px solid var(--acc);color:var(--text);padding:10px 16px;border-radius:10px;opacity:0;transform:translateY(10px);transition:.25s;pointer-events:none;z-index:20}
+.toast.on{opacity:1;transform:none}
+.note{font-size:12px;color:var(--sub);background:rgba(143,124,255,.06);border:1px solid rgba(143,124,255,.25);border-radius:10px;padding:10px 12px;margin-top:10px}
+.empty{padding:30px;text-align:center;color:var(--sub)}
+.slipgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:18px;align-items:start}
+@media (max-width:760px){
+  .app{display:block}
+  aside{position:sticky;top:0;height:auto;flex-direction:row;align-items:center;overflow-x:auto;padding:8px 10px;gap:4px;z-index:5;border-right:none;border-bottom:1px solid var(--line);background:rgba(8,11,18,.96);scrollbar-width:none}
+  aside::-webkit-scrollbar{display:none}
+  .logo,.navh{display:none}
+  .nav{flex:none;white-space:nowrap;padding:8px 11px;font-size:13px}
+  .nav.on{box-shadow:inset 0 -2px 0 var(--acc)}
+  .aside-foot{margin:0 0 0 6px;border:none;padding:0 4px;flex:none;white-space:nowrap}
+  main{padding:16px 12px 60px}
+  h1{font-size:19px}
+  .cards,.big{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:10px}
+  .card{padding:12px 13px}.card .v{font-size:20px}.big .bx .v{font-size:19px}
+  .grid2,.grid4,.slipgrid{grid-template-columns:minmax(0,1fr)!important}
+  .panel{padding:12px;overflow-x:auto}
+  .panel table:not(.dg){min-width:560px}
+  .panel table:not(.dg) td:first-child{white-space:nowrap}
+  .modal-bg{padding:0}.modal{border-radius:0;padding:14px;min-height:100vh}
+  .slipwrap{padding:10px}
+  .toast{left:12px;right:12px;bottom:12px}
+}
+@media (max-width:1000px){.cards,.big{grid-template-columns:repeat(2,minmax(0,1fr))}.app{grid-template-columns:200px 1fr}}
+.dg{border-collapse:collapse;width:auto;table-layout:fixed}
+.dg col.dd{width:31px}
+.dg th{padding:3px 0;text-align:center;font-size:12px}
+.dg td{padding:2px 1px;border-bottom:1px solid var(--line);text-align:center;position:relative}
+.dg td.nm,.dg th.nm{text-align:left;white-space:nowrap;padding-right:10px;position:sticky;left:0;background:var(--panel);z-index:1}
+.dg td.n{padding:2px 6px;min-width:44px;font-family:var(--mono)}
+.dg tfoot td{font-size:12px}
+.dc{width:28px;height:28px;padding:0;text-align:center;font-family:var(--mono);font-size:13px;border-radius:6px}
+.dc::placeholder{color:var(--acc);opacity:.8}
+.dt{width:28px;height:28px;padding:0;border-radius:6px;background:#0a0f19;color:var(--acc);font-weight:700}
+.dt.on{background:rgba(59,227,255,.12);border-color:var(--acc)}
+.dcell.lv .dc,.dcell.lv .dt{box-shadow:inset 0 0 0 1px var(--acc);background:rgba(59,227,255,.07)}
+.dk{position:absolute;top:0;right:2px;font-size:9px;color:var(--dim);font-family:var(--mono)}
+.seg{display:flex;border:1px solid var(--line2);border-radius:10px;overflow:hidden}
+.sg{border:none;border-radius:0;background:transparent;color:var(--sub);padding:7px 12px;font-size:13px}
+.sg.on{background:linear-gradient(135deg,rgba(59,227,255,.2),rgba(143,124,255,.15));color:var(--text)}
+input.cell.nw{min-width:0;width:100%;padding:6px 7px}
+input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+input[type=number]{-moz-appearance:textfield}
+.mt td{padding:7px 4px}.mt th{padding:6px 4px}
+.mt td.nm{white-space:nowrap;padding-right:10px}
+.mt col.d{width:52px}.mt col.h{width:58px}.mt col.y{width:84px}
+.slipwrap .slip{width:100%}
+th.grp{text-align:center;color:var(--acc);font-size:11px;border-bottom:1px solid var(--line)}
+.slipwrap{background:#fff;border-radius:10px;padding:18px;color:#111}
+#print{display:none}
+.slip{-webkit-print-color-adjust:exact;print-color-adjust:exact;color:#111;background:#fff;font-family:'Noto Sans JP',sans-serif;width:150mm;margin:0 auto;font-size:12.5px;line-height:1.5}
+.slip .tt{background:#d9d9d9;text-align:center;font-weight:700;font-size:17px;letter-spacing:.3em;padding:4px}
+.slip .mo{background:#ececec;text-align:center;margin-top:6px;padding:2px;font-size:12px}
+.slip .nm{display:flex;justify-content:space-between;border-bottom:1.5px solid #111;margin:14px 0 10px;padding:0 6px 3px;font-size:16px;font-weight:700}
+.slip .sec{text-align:center;font-weight:700;margin:10px 0 3px}
+.slip table{width:100%;border-collapse:collapse}
+.slip td{border:1px solid #333;padding:2px 6px;height:22px;font-size:12.5px}
+.slip td.l{background:#d9d9d9;font-weight:700;text-align:center;width:46%}
+.slip td.v{text-align:right;font-family:'Noto Sans JP',sans-serif}
+.slip td.u{border:none;width:10%;padding-left:3px}
+.slip tr.tot td.l{background:#bfbfbf}
+.slip .foot{display:flex;gap:14px;margin-top:14px;align-items:flex-start}
+.slip .msg{flex:1;text-align:center;white-space:pre-line;font-size:12px}
+.slip .ded{width:48%}
+.slip .of{text-align:center;font-weight:700;font-size:14px;margin-top:16px;letter-spacing:.1em}
+.slip .sub{font-size:11px;color:#444;margin-top:8px}
+@page{size:A4 portrait;margin:14mm}
+@media print{
+  body{background:#fff!important;color:#000}
+  .app,.modal-bg,.toast{display:none!important}
+  #print{display:block}
+  .slip{page-break-after:always;break-after:page}
+  .slip:last-child{page-break-after:auto;break-after:auto}
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <aside>
+    <div class="logo"><div><div class="logo-t">給与・有給管理</div><div class="logo-s" id="officeName">PAYROLL &amp; LEAVE</div></div></div>
+    <button class="nav" data-view="home"><span class="ic">◆</span>ホーム</button>
+    <div class="navh">毎月の作業</div>
+    <button class="nav" data-view="days"><span class="ic">1</span>勤務表</button>
+    <button class="nav" data-view="monthly"><span class="ic">2</span>月別入力</button>
+    <button class="nav" data-view="slip"><span class="ic">3</span>給与明細</button>
+    <button class="nav" data-view="tax"><span class="ic">4</span>納付集計</button>
+    <div class="navh">有給</div>
+    <button class="nav" data-view="leave"><span class="ic">✦</span>有給取得</button>
+    <button class="nav" data-view="budget"><span class="ic">◎</span>有給の予算</button>
+    <div class="navh">管理</div>
+    <button class="nav" data-view="annual"><span class="ic">Σ</span>年間合計</button>
+    <button class="nav" data-view="settings"><span class="ic">⚙</span>設定・バックアップ</button>
+    <div class="aside-foot">
+      <div class="sync"><span class="dot" id="syncDot"></span><span id="syncText">シート連携：未設定</span></div>
+    </div>
+  </aside>
+  <main id="main"></main>
+</div>
+<div class="modal-bg" id="modalBg"><div class="modal" id="modal"></div></div>
+<div class="toast" id="toast"></div>
+<div id="print"></div>
+
+<script>
+'use strict';
+/* ========== データ ========== */
+const STORE_KEY = 'yukyu-kanri-v1';
+const EMPTY = () => ({version:1, staff:[], months:{}, days:{}, leaves:[], settings:{office:'', gasUrl:'', gasKey:'', startDate:'', rates:[{from:'2000-01', d1:515, d2:825, d3:1130, d4:'', d5:'', hourly:1231}], slipTitle:'給料明細', slipShowLeave:false, slipShowYk:false, slipMsg:'日々の授業、お疲れ様です。\n今月もありがとうございました。\n来月もまたよろしくお願いします！！'}, updatedAt:null});
+let S = EMPTY();
+let storageOK = true;
+function load(){
+  try{ const raw = localStorage.getItem(STORE_KEY); if(raw){ S = Object.assign(EMPTY(), JSON.parse(raw)); S.settings = Object.assign(EMPTY().settings, S.settings||{}); } }
+  catch(e){ storageOK = false; }
+  if(!S.settings.startDate){ S.settings.startDate = todayStr(); persist(false); }
+}
+function persist(sync=true){
+  clearMemo(); S.updatedAt = new Date().toISOString();
+  try{ localStorage.setItem(STORE_KEY, JSON.stringify(S)); }catch(e){ storageOK = false; toast('ブラウザに保存できませんでした'); }
+  if(sync) scheduleSync();
+}
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2,7);
+const rec = (m, sid) => (S.months[m]||{})[sid];
+
+/* ========== 日付 ========== */
+const pad = n => String(n).padStart(2,'0');
+function toD(s){ const [y,m,d] = s.split('-').map(Number); return new Date(Date.UTC(y,m-1,d)); }
+function fromD(d){ return String(d.getUTCFullYear()).padStart(4,'0')+'-'+pad(d.getUTCMonth()+1)+'-'+pad(d.getUTCDate()); }
+function addDays(s,n){ const d = toD(s); d.setUTCDate(d.getUTCDate()+n); return fromD(d); }
+function addMonths(s,n){ const [y,m,d] = s.split('-').map(Number); const t = new Date(Date.UTC(y,m-1+n,1)); const last = new Date(Date.UTC(t.getUTCFullYear(),t.getUTCMonth()+1,0)).getUTCDate(); t.setUTCDate(Math.min(d,last)); return fromD(t); }
+function daysBetween(a,b){ return Math.round((toD(b)-toD(a))/864e5); }
+function todayStr(){ const n = new Date(); return n.getFullYear()+'-'+pad(n.getMonth()+1)+'-'+pad(n.getDate()); }
+const ym = s => s.slice(0,7);
+const okDate = v => /^\d{4}-\d{2}-\d{2}$/.test(v||'') && +v.slice(0,4) >= 1950 && +v.slice(0,4) <= 2100;
+const ymAdd = (m,n) => addMonths(m+'-01',n).slice(0,7);
+function daysInMonth(m){ const [y,mo] = m.split('-').map(Number); return new Date(Date.UTC(y,mo,0)).getUTCDate(); }
+const dow = s => toD(s).getUTCDay();
+const WD = ['日','月','火','水','木','金','土'];
+function jd(s){ if(!s) return '—'; const [y,m,d] = s.split('-').map(Number); return `${y}/${m}/${d}`; }
+function md(s){ const [,m,d] = s.split('-').map(Number); return `${m}/${d}`; }
+function jdw(s){ return `${jd(s)}(${WD[dow(s)]})`; }
+function jym(m){ const [y,mo] = m.split('-').map(Number); return `${y}年${mo}月`; }
+
+/* ========== 祝日 ========== */
+const holCache = {};
+function holidays(y){
+  if(holCache[y]) return holCache[y];
+  const set = new Set(); const add = (m,d) => set.add(`${y}-${pad(m)}-${pad(d)}`);
+  const nthMon = (m,n) => { const f = dow(`${y}-${pad(m)}-01`); return 1 + ((1 - f + 7) % 7) + 7*(n-1); };
+  add(1,1); add(1,nthMon(1,2)); add(2,11); if(y>=2020) add(2,23); add(4,29); add(5,3); add(5,4); add(5,5);
+  add(7,nthMon(7,3)); add(8,11); add(9,nthMon(9,3)); add(10,nthMon(10,2)); add(11,3); add(11,23);
+  const b = y - 1980;
+  add(3, Math.floor(20.8431 + 0.242194*b - Math.floor(b/4)));
+  add(9, Math.floor(23.2488 + 0.242194*b - Math.floor(b/4)));
+  [...set].sort().forEach(s => { if(dow(s)===0){ let t = addDays(s,1); while(set.has(t)) t = addDays(t,1); set.add(t); } });
+  [...set].forEach(s => { const mid = addDays(s,1), nxt = addDays(s,2); if(set.has(nxt) && !set.has(mid) && dow(mid)!==0 && mid.slice(0,4)==String(y)) set.add(mid); });
+  return holCache[y] = set;
+}
+function isBiz(s){ const w = dow(s); return w!==0 && w!==6 && !holidays(+s.slice(0,4)).has(s); }
+function payDate(workYm){ let s = ymAdd(workYm,1)+'-15'; while(!isBiz(s)) s = addDays(s,-1); return s; }
+function taxDeadline(pay){ let s = ymAdd(ym(pay),1)+'-10'; while(!isBiz(s)) s = addDays(s,1); return s; }
+
+/* ========== 有給の計算 ========== */
+const GRANT = {5:[10,11,12,14,16,18,20],4:[7,8,9,10,12,13,15],3:[5,6,6,8,9,10,11],2:[3,4,4,5,6,6,7],1:[1,2,2,2,3,3,3]};
+const CAT_LABEL = {5:'週5日以上',4:'週4日',3:'週3日',2:'週2日',1:'週1日',0:'付与なし'};
+function catFromAnnual(n){ if(n>=217) return 5; if(n>=169) return 4; if(n>=121) return 3; if(n>=73) return 2; if(n>=48) return 1; return 0; }
+function judge(st, d, k){
+  const ws = k===0 ? st.hire : addMonths(d,-12); const we = addDays(d,-1);
+  let sum = 0, miss = 0, n = 0;
+  for(let m = ym(ws); m <= ym(we) && n < 40; m = ymAdd(m,1)){ n++; const c = calc(m, st); if(!c) miss++; else sum += c.wd; }
+  if(miss || !n) return {ok:false};
+  const annual = Math.round(sum * 365 / daysBetween(ws, d));
+  return {ok:true, annual, cat:catFromAnnual(annual)};
+}
+function grantInfo(st, d, k){
+  const idx = Math.min(k,6); let cat = +st.cat || 5, src = '設定', annual = null;
+  if(st.auto){ const j = judge(st,d,k); if(j.ok){ cat = j.cat; src = '実績'; annual = j.annual; } else src = '設定（実績不足）'; }
+  const base = cat>0 ? GRANT[cat][idx] : 0;
+  const ov = (st.ov||{})[d] || {};
+  const hasOv = ov.days!==undefined && ov.days!==null && ov.days!=='';
+  return {date:d, k, years:k+0.5, cat, src, annual, base, days: hasOv ? +ov.days : base, ovDays: hasOv ? ov.days : '', skip:!!ov.skip, expiry:addMonths(d,24)};
+}
+function ledger(st, asOf){
+  const t = asOf || todayStr();
+  const lv = S.leaves.filter(l => l.sid===st.id).sort((a,b) => a.date<b.date?-1:a.date>b.date?1:0);
+  const lastL = lv.length ? lv[lv.length-1].date : t; const limit = lastL > t ? lastL : t;
+  const grants = [];
+  if(st.hire){
+    for(let k=0; k<80; k++){
+      const d = addMonths(st.hire, 6+12*k);
+      if(st.retire && d > st.retire) break;
+      const g = grantInfo(st, d, k); g.pre = g.skip ? 0 : Math.min(+((st.pre||{})[d]) || 0, g.days); g.used = g.pre; g.usedNow = g.pre; g.future = d > t; grants.push(g);
+      if(d > limit) break;
+    }
+  }
+  const uses = lv.map(l => {
+    let need = +l.days; const alloc = [];
+    for(const g of grants){
+      if(g.skip || g.days<=0) continue;
+      if(g.date <= l.date && l.date < g.expiry){
+        const rem = g.days - g.used;
+        if(rem > 0){ const x = Math.min(rem, need); g.used += x; if(l.date <= t) g.usedNow += x; need -= x; alloc.push({date:g.date, x}); if(need <= 0) break; }
+      }
+    }
+    return {l, alloc, over:Math.max(0, need)};
+  });
+  let remain = 0, exp = null;
+  for(const g of grants){
+    if(g.skip || g.date > t || t >= g.expiry) continue;
+    const r = g.days - g.usedNow; remain += r;
+    if(r > 0 && (!exp || g.expiry < exp.raw)) exp = {raw:g.expiry, date:addDays(g.expiry,-1), amt:r};
+  }
+  const next = grants.find(g => g.date > t);
+  const periods = grants.filter(g => !g.skip && g.days>=10 && g.date<=t).map(g => {
+    const end = addMonths(g.date,12);
+    const taken = g.pre + lv.filter(l => l.date>=g.date && l.date<end).reduce((s,l) => s + +l.days, 0);
+    return {start:g.date, end, last:addDays(end,-1), taken, current: t < end};
+  });
+  const cur = periods.find(p => p.current);
+  let five = {cls:'', text:'対象外'};
+  if(cur){
+    if(cur.taken >= 5) five = {cls:'ok', text:'達成'};
+    else { const left = daysBetween(t, cur.last); five = {cls: left<=60 ? 'bad':'warn', text:`あと${fmtDays(5-cur.taken)}日（${md(cur.last)}まで）`}; }
+  }
+  const missed = periods.filter(p => !p.current && p.taken < 5 && p.end > (S.settings.startDate || ''));
+  return {grants, uses, remain, exp, next, periods, five, missed, overs:uses.filter(u => u.over>0)};
+}
+const fmtDays = n => (Math.round(n*10)/10).toString();
+
+/* ========== 平均賃金 ========== */
+function avgWage(st, date){
+  const m0 = ym(date); let total = 0, cal = 0, wd = 0; const miss = [];
+  for(let i=3; i>=1; i--){
+    const m = ymAdd(m0,-i), ms = m+'-01', me = m+'-'+pad(daysInMonth(m));
+    if(st.hire > me) continue;
+    const c = calc(m, st);
+    if(!c){ miss.push(m); continue; }
+    total += c.gross; wd += c.wd;
+    cal += st.hire > ms ? daysBetween(st.hire, me) + 1 : daysInMonth(m);
+  }
+  if(miss.length || cal===0) return {ok:false, miss};
+  const a = Math.floor(total*100/cal)/100;
+  const b = wd ? Math.floor(total*60/wd)/100 : 0;
+  return {ok:true, total, cal, wd, a, b, v:Math.max(a,b), short: st.hire > ymAdd(m0,-3)+'-01'};
+}
+const yen = n => (Math.round(n)||0).toLocaleString('ja-JP');
+const yen2 = n => n.toLocaleString('ja-JP',{minimumFractionDigits:2,maximumFractionDigits:2});
+const roundYen = v => Math.floor(v + 0.5 + 1e-9);
+
+/* ========== 集計 ========== */
+/* ========== 給与の計算（明細） ========== */
+function rateFor(list, m){
+  const L = (list||[]).filter(x => x && x.from).slice().sort((a,b) => a.from<b.from?-1:1);
+  let r = null; for(const x of L) if(x.from <= m) r = x;
+  return r || L[0] || null;
+}
+const allowRates = m => rateFor(S.settings.rates, m) || {d1:0,d2:0,d3:0,d4:0,d5:0,hourly:0};
+const staffRate = (st, m) => rateFor(st.rates, m) || {koma:0, tr:0};
+const TAX_LABEL = {none:'源泉徴収なし', otsu:'乙欄（3.063%）', nonres:'非居住者（20.42%）', manual:'手入力'};
+const memo = new Map();
+/* 勤務表（日ごと）の集計 */
+function dayAgg(m, sid){
+  const D = (S.days[m]||{})[sid]; if(!D) return null;
+  const f = {k1:0,k2:0,k3:0,k4:0,k5:0,od:0,h1:0,h2:0,h3:0}; let tr = 0, trAny = false, any = false;
+  for(const d in D){ const x = D[d]; if(!x) continue;
+    const k = +x.k||0, h = (+x.h1||0)+(+x.h2||0)+(+x.h3||0);
+    if(k>0 || h>0 || x.o || has(x.tr)) any = true;
+    if(k>=1 && k<=5) f['k'+k]++; else if(h>0 || x.o) f.od++;
+    f.h1 += +x.h1||0; f.h2 += +x.h2||0; f.h3 += +x.h3||0;
+    if(has(x.tr)){ trAny = true; tr += +x.tr||0; }
+  }
+  if(!any) return null;
+  if(trAny) f.trx = tr;
+  return {fields:f};
+}
+function clearMemo(){ memo.clear(); }
+const has = v => v!=='' && v!=null;
+function calc(m, st){
+  const key = m+'|'+st.id; if(memo.has(key)) return memo.get(key);
+  const r0 = rec(m, st.id), dg = dayAgg(m, st.id); memo.set(key, null); if(!r0 && !dg) return null;
+  const r = Object.assign({}, r0||{}, dg ? dg.fields : {});
+  const n = f => +r[f] || 0;
+  const R = allowRates(m), P = staffRate(st, m);
+  const days = [1,2,3,4,5].map(i => n('k'+i)), od = n('od');
+  const koma = days.reduce((s,d,i) => s + d*(i+1), 0);
+  const wd = days.reduce((a,b) => a+b, 0) + od;
+  const komaRate = +P.koma || 0, trDay = +P.tr || 0, hourly = +R.hourly || 0;
+  const a1 = koma * komaRate;
+  const a2 = days.reduce((s,d,i) => s + d*(+R['d'+(i+1)]||0), 0);
+  const trAuto = wd * trDay, a3 = has(r.trx) ? n('trx') : trAuto;
+  const h = [n('h1'), n('h2'), n('h3')], hours = h[0]+h[1]+h[2];
+  const a4 = roundYen(hours * hourly);
+  const a5 = n('ex');
+  const lv = S.leaves.filter(l => l.sid===st.id && ym(l.date)===m);
+  const lvDays = lv.reduce((s,l) => s + +l.days, 0);
+  let ykAuto = 0, ykErr = false;
+  for(const l of lv){ const aw = avgWage(st, l.date); if(aw.ok) ykAuto += roundYen(aw.v * l.days); else ykErr = true; }
+  const a6 = has(r.yk) ? n('yk') : ykAuto;
+  const gross = a1+a2+a3+a4+a5+a6, taxable = gross - a3;
+  const tt = st.taxType || 'none'; let taxAuto = 0, taxNote = '';
+  if(tt==='otsu'){ if(taxable < 88000) taxAuto = Math.floor(taxable*3063/100000); else taxNote = '88,000円以上：税額表で計算して入力'; }
+  else if(tt==='nonres') taxAuto = Math.floor(taxable*2042/10000);
+  else if(tt==='manual') taxNote = '手入力';
+  const tax = has(r.tax) ? n('tax') : taxAuto;
+  const out = {m, days, od, koma, wd, komaRate, trDay, hourly, h, hours, a1, a2, a3, a4, a5, a6, ykAuto, ykErr, lvDays, trAuto, gross, taxable, tax, taxAuto, taxNote, taxType:tt, net:gross-tax, R};
+  memo.set(key, out); return out;
+}
+function payMonthSum(payYm){
+  const wm = ymAdd(payYm,-1);
+  let n=0, pay=0, tr=0, tax=0, any=false;
+  for(const st of S.staff){ const c = calc(wm, st); if(!c) continue; any = true; if(c.gross>0) n++; pay += c.taxable; tr += c.a3; tax += c.tax; }
+  const pd = payDate(wm);
+  return {wm, payYm, pd, dl:taxDeadline(pd), n, pay, tr, tax, has:any};
+}
+function activeIn(st, from, to){ return st.hire && st.hire <= to && (!st.retire || st.retire >= from); }
+
+/* ========== 画面 ========== */
+let view = 'home';
+const $ = s => document.querySelector(s);
+const esc = s => String(s??'').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function toast(msg){ const t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(t._t); t._t = setTimeout(() => t.classList.remove('on'), 2200); }
+function go(v){ view = v; document.querySelectorAll('.nav').forEach(b => b.classList.toggle('on', b.dataset.view===v)); render(); }
+function render(){
+  clearMemo();
+  $('#officeName').textContent = S.settings.office || 'PAYROLL & LEAVE';
+  const fn = {home:vHome, days:vDays, monthly:vMonthly, leave:vLeave, budget:vBudget, slip:vSlip, tax:vTax, annual:vAnnual, settings:vSettings}[view];
+  $('#main').innerHTML = (storageOK ? '' : '<div class="note" style="border-color:var(--bad);color:var(--bad)">このブラウザではデータを保存できません。閉じると消えます。</div>') + fn();
+  bind[view] && bind[view]();
+}
+/* 月の選択欄：入力の途中で画面が描き直されないようにする */
+const coarse = matchMedia('(pointer:coarse)').matches;
+function onMonthPick(el, fn){
+  const ok = v => /^\d{4}-\d{2}$/.test(v) && +v.slice(0,4) >= 2000;
+  if(coarse) el.onblur = () => { if(ok(el.value) && el.value !== el.defaultValue) fn(el.value); };
+  else el.onchange = () => { if(ok(el.value)) fn(el.value); };
+}
+const bind = {};
+
+/* --- 講師一覧 --- */
+function vHome(){
+  const t = todayStr();
+  const list = S.staff.filter(s => !s.retire || s.retire >= t);
+  const L = list.map(st => ({st, L:ledger(st)}));
+  const fiveNg = L.filter(x => x.L.five.cls==='warn' || x.L.five.cls==='bad').length;
+  const soon = L.filter(x => x.L.exp && daysBetween(t, x.L.exp.date) <= 60);
+  const soonDays = soon.reduce((s,x) => s + x.L.exp.amt, 0);
+  let pm = ym(t); let sum = payMonthSum(ymAdd(pm,-1)); if(t > sum.dl) sum = payMonthSum(pm);
+  const rows = L.map(({st, L}) => `
+    <tr class="click" data-sid="${st.id}">
+      <td><b>${esc(st.name)}</b>${!st.hire ? ' <span class="tag warn">採用日を入力</span>' : ''}${L.overs.length ? ' <span class="tag bad">取得超過</span>' : ''}${L.missed.length ? ' <span class="tag bad">過去の年5日未達</span>' : ''}</td>
+      <td class="muted">${jd(st.hire)}</td>
+      <td><span class="tag">${st.auto ? '勤務実績で判定' : CAT_LABEL[st.cat||5]}</span></td>
+      <td class="n" style="font-size:16px;color:var(--acc)">${fmtDays(L.remain)}<span class="muted small"> 日</span></td>
+      <td>${L.next ? `${jd(L.next.date)} <span class="muted small">+${L.next.skip ? 0 : L.next.days}日</span>` : '—'}</td>
+      <td>${L.exp ? `<span class="${daysBetween(t,L.exp.date)<=60?'tag warn':''}">${jd(L.exp.date)}・${fmtDays(L.exp.amt)}日</span>` : '<span class="muted">—</span>'}</td>
+      <td><span class="tag ${L.five.cls}">${L.five.text}</span></td>
+    </tr>`).join('');
+  return `
+  <div class="row"><div><h1>ホーム</h1><p class="lead">${jdw(t)} 現在の状況です。講師の行をクリックすると、採用日・単価・有給の詳細を編集できます。</p></div><div class="spacer"></div><div class="row" style="flex-wrap:nowrap;gap:8px"><button id="goImport">エクセルから取り込む</button><button class="pri" id="addStaff">＋ 講師を追加</button></div></div>
+  <div class="cards">
+    <div class="card"><div class="k">在籍講師</div><div class="v">${list.length}<span class="small muted"> 人</span></div><div class="s">退職者を除く</div></div>
+    <div class="card ${fiveNg?'w':''}"><div class="k">年5日 未達成</div><div class="v" style="color:${fiveNg?'var(--warn)':'inherit'}">${fiveNg}<span class="small muted"> 人</span></div><div class="s">年10日以上付与の対象者</div></div>
+    <div class="card ${soon.length?'b':''}"><div class="k">60日以内に失効</div><div class="v">${fmtDays(soonDays)}<span class="small muted"> 日</span></div><div class="s">${soon.length}人分</div></div>
+    <div class="card"><div class="k">次の源泉税の納付</div><div class="v">¥${yen(sum.tax)}</div><div class="s" style="white-space:nowrap">期限 ${jdw(sum.dl)}<br>${jym(sum.payYm)}支払分</div></div>
+  </div>
+  <div class="panel">${list.length ? `<table><thead><tr><th>講師</th><th>雇入れ日</th><th>区分</th><th class="n">残日数</th><th>次の付与</th><th>次の失効</th><th>年5日</th></tr></thead><tbody>${rows}</tbody></table>` : '<div class="empty">まだ講師が登録されていません。右上の「講師を追加」から登録してください。</div>'}</div>
+  ${S.staff.some(s => s.retire && s.retire < t) ? `<p class="small muted">退職者 ${S.staff.filter(s=>s.retire&&s.retire<t).map(s=>`<a href="#" data-sid="${s.id}" class="rlink" style="color:var(--sub)">${esc(s.name)}</a>`).join('・')}（管理簿の保存のため、データは残しています）</p>` : ''}`;
+}
+bind.home = () => {
+  $('#addStaff').onclick = () => openStaff(null);
+  $('#goImport').onclick = () => go('settings');
+  document.querySelectorAll('tr.click, a.rlink').forEach(r => r.onclick = e => { e.preventDefault(); openStaff(r.dataset.sid); });
+};
+
+/* --- 講師の詳細（モーダル） --- */
+function openStaff(sid){
+  const st = sid ? JSON.parse(JSON.stringify(S.staff.find(s => s.id===sid))) : {id:uid(), name:'', hire:'', retire:'', cat:'3', auto:true, ov:{}, memo:'', taxType:'none', rates:[{from:'', koma:'', tr:0}]};
+  const isNew = !sid;
+  if(!st.rates || !st.rates.length) st.rates = [{from:'', koma:'', tr:0}];
+  const readForm = () => { st.name = $('#fName').value.trim(); st.hire = okDate($('#fHire').value) ? $('#fHire').value : ''; st.retire = okDate($('#fRetire').value) ? $('#fRetire').value : ''; st.cat = $('#fCat').value; st.auto = $('#fAuto').checked; st.memo = $('#fMemo').value; st.taxType = $('#fTax').value;
+    document.querySelectorAll('.rt').forEach(i => { const r = st.rates[+i.dataset.i]; const v = i.value.trim(); r[i.dataset.f] = i.dataset.f==='from' ? v : (v==='' ? '' : +v); }); };
+  /* 付与の記録など：入力欄の外だけを描き直す（入力中の欄は触らない） */
+  const drawLedger = () => {
+    const area = $('#ledgerArea'); if(!area) return;
+    $('#fCatLabel').textContent = st.auto ? '実績が足りないときの目安' : '週の所定労働日数';
+    const L = st.hire ? ledger(st) : null;
+    if(!L){ area.innerHTML = '<div class="note">雇入れ日を入れると、付与の記録が表示されます。</div>'; return; }
+    const grows = L.grants.map(g => `
+      <tr>
+        <td>${jd(g.date)}${g.future ? ' <span class="tag acc">予定</span>' : ''}</td>
+        <td class="n">${g.years}年</td>
+        <td class="small">${CAT_LABEL[g.cat]}<br><span class="muted">${g.src}${g.annual!=null ? `・年${g.annual}日` : ''}</span></td>
+        <td class="n">${g.base}</td>
+        <td><input type="number" step="0.5" min="0" class="cell ovd" data-d="${g.date}" value="${esc(g.ovDays)}" placeholder="自動" style="width:80px"></td>
+        <td><input type="checkbox" class="ovs" data-d="${g.date}" ${g.skip?'checked':''}></td>
+        <td>${!g.future && g.date < (S.settings.startDate||todayStr()) && todayStr() < addMonths(g.expiry,6) ? `<input type="number" step="0.5" min="0" class="cell pre" data-d="${g.date}" value="${esc((st.pre||{})[g.date]??'')}" placeholder="0" style="width:70px">` : ''}</td>
+        <td class="n">${g.skip ? '—' : fmtDays(g.used)}</td>
+        <td class="n">${g.skip ? '—' : fmtDays(g.days - g.used)}</td>
+        <td class="muted">${jd(addDays(g.expiry,-1))}</td>
+      </tr>`).join('');
+    const lrows = L.uses.slice().reverse().map(u => `<tr><td>${jdw(u.l.date)}</td><td class="n">${u.l.days}日</td><td class="small muted">${u.alloc.map(a => `${jd(a.date)}付与分から${a.x}日`).join('、') || '—'}</td><td>${u.over ? `<span class="tag bad">${u.over}日不足</span>` : ''}</td><td class="small">${esc(u.l.memo||'')}</td></tr>`).join('');
+    const per = L.periods.map(p => `<span class="tag ${p.taken>=5?'ok':(p.current?'warn':'bad')}">${jd(p.start)}〜${jd(p.last)}：${fmtDays(p.taken)}日</span>`).join(' ');
+    area.innerHTML = `
+      <div class="panel" style="margin-top:18px"><h2>付与の記録</h2>
+        <table><thead><tr><th>付与日（基準日）</th><th class="n">勤続</th><th>区分</th><th class="n">自動</th><th>日数を上書き</th><th>付与しない</th><th>開始前に使った日数</th><th class="n">使用</th><th class="n">残り</th><th>失効日</th></tr></thead><tbody>${grows}</tbody></table>
+        <div class="note">出勤率が8割未満で付与しない年は「付与しない」にチェック、自動の日数と違う日数を付与した年は「日数を上書き」に入力してください。「開始前に使った日数」には、アプリを使い始める前（利用開始日 ${jd(S.settings.startDate||todayStr())} より前）にその付与分から取った日数を入れます（取得日を1日ずつ登録しなくても、残日数が合います）。変更したら「保存」を押してください。</div>
+      </div>
+      <div class="panel"><h2>年5日の取得状況</h2>${per || '<span class="muted">年10日以上の付与がまだありません</span>'}</div>
+      <div class="panel"><h2>取得の記録</h2>${lrows ? `<table><thead><tr><th>取得日</th><th class="n">日数</th><th>消化した付与分</th><th></th><th>メモ</th></tr></thead><tbody>${lrows}</tbody></table>` : '<span class="muted">まだありません（「有給取得」画面から登録します）</span>'}</div>`;
+    area.querySelectorAll('.ovd').forEach(i => i.onchange = () => { st.ov = st.ov||{}; const o = st.ov[i.dataset.d] = st.ov[i.dataset.d]||{}; o.days = i.value; drawLedger(); });
+    area.querySelectorAll('.pre').forEach(i => i.onchange = () => { st.pre = st.pre||{}; const v = i.value.trim(); if(v==='' || +v===0) delete st.pre[i.dataset.d]; else if(isNaN(+v) || +v<0){ i.style.borderColor='var(--bad)'; return; } else st.pre[i.dataset.d] = +v; drawLedger(); });
+    area.querySelectorAll('.ovs').forEach(i => i.onchange = () => { st.ov = st.ov||{}; const o = st.ov[i.dataset.d] = st.ov[i.dataset.d]||{}; o.skip = i.checked; drawLedger(); });
+  };
+  /* 入力フォーム：単価の行を増やす・消すときだけ描き直す */
+  const draw = () => {
+    $('#modal').innerHTML = `
+      <div class="row"><h1>${isNew ? '講師を追加' : esc(st.name)}</h1><div class="spacer"></div><button id="mClose">閉じる</button></div>
+      <div class="grid4" style="margin-top:14px">
+        <label class="f">名前<input id="fName" value="${esc(st.name)}" placeholder="山田 花子"></label>
+        <label class="f">雇入れ日<input id="fHire" type="date" value="${esc(st.hire)}"></label>
+        <label class="f">退職日（在籍中は空欄）<input id="fRetire" type="date" value="${esc(st.retire)}"></label>
+        <label class="f"><span id="fCatLabel"></span><select id="fCat">${[5,4,3,2,1].map(c => `<option value="${c}" ${String(st.cat)===String(c)?'selected':''}>${c===5?'週5日以上（年217日以上）':`${CAT_LABEL[c]}（年${{4:'169〜216',3:'121〜168',2:'73〜120',1:'48〜72'}[c]}日）`}</option>`).join('')}</select></label>
+      </div>
+      <label style="display:flex;gap:8px;align-items:center;margin-top:10px;font-size:13px"><input type="checkbox" id="fAuto" ${st.auto?'checked':''}> 付与日数を、実際に勤務した日数から判定する（シフト制の人はオン。初回は入社から6か月、2回目以降は付与日までの1年間の勤務日数で判定します）</label>
+      <div class="grid2" style="margin-top:12px">
+        <div><div class="small muted" style="margin-bottom:4px">コマ単価・交通費の履歴（昇給したら行を追加）</div>
+          <table><thead><tr><th>適用開始月</th><th>コマ単価（円）</th><th>交通費／日（円）</th><th></th></tr></thead><tbody>
+          ${st.rates.map((r,i) => `<tr><td><input type="month" class="rt" data-i="${i}" data-f="from" value="${esc(r.from==='2000-01' ? '' : r.from)}" title="空欄＝最初から"></td><td><input type="number" min="0" class="cell rt" data-i="${i}" data-f="koma" value="${esc(r.koma)}"></td><td><input type="number" min="0" class="cell rt" data-i="${i}" data-f="tr" value="${esc(r.tr)}"></td><td>${st.rates.length>1 ? `<button class="sm danger rtDel" data-i="${i}">削除</button>` : ''}</td></tr>`).join('')}
+          </tbody></table><button class="sm" id="rtAdd" style="margin-top:6px">＋ 単価を追加</button>
+          <div class="small muted" style="margin-top:4px">適用開始月が空欄の行は「最初から」の単価として使います。</div></div>
+        <div><label class="f">源泉徴収<select id="fTax">${Object.keys(TAX_LABEL).map(k => `<option value="${k}" ${(st.taxType||'none')===k?'selected':''}>${TAX_LABEL[k]}</option>`).join('')}</select></label>
+          <div class="small muted" style="margin-top:6px">乙欄：交通費を除いた支給額が88,000円未満なら3.063%で自動計算（以上の月は税額表で計算して入力）。非居住者：交通費を除いた支給額×20.42%。</div>
+          <label class="f" style="margin-top:10px">メモ<textarea id="fMemo" rows="3">${esc(st.memo||'')}</textarea></label></div>
+      </div>
+      <div class="err" id="fErr"></div>
+      <div class="row"><button class="pri" id="fSave">保存</button>${isNew ? '' : '<div class="spacer"></div><button class="danger" id="fDel">この講師を削除</button>'}</div>
+      <div id="ledgerArea"></div>`;
+    $('#mClose').onclick = closeModal;
+    $('#rtAdd').onclick = () => { readForm(); st.rates.push({from:ym(todayStr()), koma:'', tr:(st.rates[st.rates.length-1]||{}).tr||0}); draw(); };
+    document.querySelectorAll('.rtDel').forEach(b => b.onclick = () => { readForm(); st.rates.splice(+b.dataset.i,1); draw(); });
+    ['#fHire','#fCat','#fAuto'].forEach(s => $(s).onchange = () => { readForm(); drawLedger(); });
+    $('#fSave').onclick = () => {
+      readForm();
+      if(!st.name){ $('#fErr').textContent = '名前を入力してください'; return; }
+      if(!st.hire){ $('#fErr').textContent = $('#fHire').value ? '雇入れ日が正しくありません（1950〜2100年）' : '雇入れ日を入力してください'; return; }
+      if($('#fRetire').value && !st.retire){ $('#fErr').textContent = '退職日が正しくありません'; return; }
+      if(st.retire && st.retire < st.hire){ $('#fErr').textContent = '退職日が雇入れ日より前になっています'; return; }
+      st.rates = st.rates.filter(r => has(r.koma) || has(r.tr) || r.from);
+      if(!st.rates.some(r => has(r.koma))){ $('#fErr').textContent = 'コマ単価を入力してください'; st.rates = st.rates.length ? st.rates : [{from:'',koma:'',tr:0}]; return; }
+      if(new Set(st.rates.map(r => r.from)).size !== st.rates.length){ $('#fErr').textContent = '同じ適用開始月の単価が2つあります'; return; }
+      st.rates = st.rates.map(r => ({from:r.from || '2000-01', koma:+r.koma||0, tr:+r.tr||0})).sort((a,b) => a.from<b.from?-1:1);
+      const i = S.staff.findIndex(s => s.id===st.id); if(i>=0) S.staff[i] = st; else S.staff.push(st);
+      persist(); closeModal(); render(); toast('保存しました');
+    };
+    if(!isNew) $('#fDel').onclick = () => {
+      if(!confirm(`${st.name} さんのデータ（給与・有給の記録を含む）をすべて削除します。\n退職した場合は削除せず「退職日」を入れてください（管理簿の保存義務があるため）。\n本当に削除しますか？`)) return;
+      S.staff = S.staff.filter(s => s.id!==st.id); S.leaves = S.leaves.filter(l => l.sid!==st.id);
+      for(const m in S.months) delete S.months[m][st.id];
+      persist(); closeModal(); render(); toast('削除しました');
+    };
+    drawLedger();
+  };
+  draw(); $('#modalBg').classList.add('on');
+}
+function closeModal(){ $('#modalBg').classList.remove('on'); }
+
+/* --- 勤務表 --- */
+const LAYERS = [
+  {k:'k',  label:'コマ数',        unit:'コマ'},
+  {k:'h3', label:'事務作業',      unit:'時間'},
+  {k:'h1', label:'研修会参加',    unit:'時間'},
+  {k:'h2', label:'イベント・販促', unit:'時間'},
+  {k:'o',  label:'その他出勤',    unit:'',    toggle:true},
+  {k:'tr', label:'交通費',        unit:'円'},
+];
+let dayMonth = ymAdd(ym(todayStr()), -1), layer = 'k';
+function dayCell(m, sid, d){ return ((S.days[m]||{})[sid]||{})[d]; }
+function vDays(){
+  const m = dayMonth, nd = daysInMonth(m), L = LAYERS.find(x => x.k===layer);
+  const ms = m+'-01', me = m+'-'+pad(nd);
+  const list = S.staff.filter(s => activeIn(s, ms, me));
+  const dates = Array.from({length:nd}, (_,i) => `${m}-${pad(i+1)}`);
+  const hol = d => { const w = dow(d); return w===0 || holidays(+d.slice(0,4)).has(d) ? 'var(--bad)' : (w===6 ? '#6aa8ff' : 'var(--sub)'); };
+  const lv = new Set(S.leaves.filter(l => l.date.startsWith(m)).map(l => l.sid+'|'+(+l.date.slice(8))));
+  const rows = list.map((st,ri) => `<tr data-sid="${st.id}"><td class="nm"><b>${esc(st.name)}</b></td>${dates.map((d,ci) => {
+      const x = dayCell(m, st.id, ci+1) || {}; const v = x[layer]; const isLv = lv.has(st.id+'|'+(ci+1));
+      const other = layer!=='k' && +x.k ? `<span class="dk">${x.k}</span>` : '';
+      return `<td class="dcell${isLv?' lv':''}" title="${jd(d)}${isLv?'（有給）':''}">${other}${L.toggle
+        ? `<button class="dt${v?' on':''}" data-r="${ri}" data-c="${ci}" data-sid="${st.id}" data-d="${ci+1}">${v?'○':''}</button>`
+        : `<input class="dc" inputmode="decimal" data-r="${ri}" data-c="${ci}" data-sid="${st.id}" data-d="${ci+1}" value="${esc(v??'')}" placeholder="${isLv?'有':''}">`}</td>`; }).join('')}
+      <td class="n rt" data-rt="${st.id}"></td></tr>`).join('');
+  return `
+  <h1>勤務表</h1><p class="lead">講師担当表と同じように、日ごとに入力します。1〜3コマ担当の日数・勤務日数・時間・交通費は自動で集計され、「月別入力」と給与明細に反映されます。</p>
+  <div class="row" style="margin-bottom:12px">
+    <button id="dPrev">◀</button><input type="month" id="dSel" value="${m}"><button id="dNext">▶</button>
+    <div class="spacer"></div>
+    <div class="seg">${LAYERS.map(x => `<button class="sg${x.k===layer?' on':''}" data-l="${x.k}">${x.label}</button>`).join('')}</div>
+  </div>
+  <div class="small muted" style="margin:-2px 0 10px">${{k:'その日に担当したコマ数（0〜5）を入力。',h3:'その日の事務作業の時間を入力（0.5時間単位も可）。',h1:'その日の研修会参加の時間を入力。',h2:'その日のイベント対応・販促活動の時間を入力。',o:'授業も時間入力もないけれど出勤した日をクリックで○にします（その他出勤日）。時間を入れた日は自動でその他出勤日になります。',tr:'交通費を日ごとに払う人だけ入力。入力した月は、日額×勤務日数ではなくこの合計を使います。'}[layer]} 矢印キー・Enterで移動できます。<span style="color:var(--acc)">■</span> は有給の日。</div>
+  <div class="panel" style="overflow-x:auto;padding:12px">${list.length ? `
+    <table class="dg" style="width:${110+nd*31+60}px"><colgroup><col style="width:110px">${'<col class="dd">'.repeat(nd)}<col style="width:60px"></colgroup><thead>
+      <tr><th class="nm">講師</th>${dates.map((d,i) => `<th style="color:${hol(d)}">${i+1}</th>`).join('')}<th class="n">合計</th></tr>
+      <tr><th></th>${dates.map(d => `<th style="color:${hol(d)};font-size:11px">${WD[dow(d)]}</th>`).join('')}<th class="n small">${L.unit}</th></tr>
+    </thead><tbody>${rows}</tbody>
+    <tfoot><tr><td>合計</td>${dates.map((d,i) => `<td class="n ct" data-ct="${i+1}"></td>`).join('')}<td class="n" id="gt"></td></tr></tfoot></table>`
+    : '<div class="empty">この月に在籍している講師がいません。</div>'}</div>
+  <div class="panel"><h2>集計（自動）</h2><div id="daySum"></div></div>`;
+}
+function daySummary(){
+  const m = dayMonth, ms = m+'-01', me = m+'-'+pad(daysInMonth(m)); clearMemo();
+  const list = S.staff.filter(s => activeIn(s, ms, me)); const K = maxKoma(m);
+  const kc = Array.from({length:K}, (_,i) => i+1);
+  const rows = list.map(st => { const dg = dayAgg(m, st.id); const c = calc(m, st); if(!dg) return `<tr><td><b>${esc(st.name)}</b></td><td colspan="${K+8}" class="muted small">勤務表の入力なし${c ? '（月別入力の値を使用）' : ''}</td></tr>`;
+    const f = dg.fields; return `<tr><td><b>${esc(st.name)}</b></td>${kc.map(i => `<td class="n">${f['k'+i]||''}</td>`).join('')}<td class="n">${f.od||''}</td><td class="n">${c.wd}</td><td class="n">${c.koma}</td>
+      <td class="n">${f.h3 ? fmtDays(f.h3) : ''}</td><td class="n">${f.h1 ? fmtDays(f.h1) : ''}</td><td class="n">${f.h2 ? fmtDays(f.h2) : ''}</td><td class="n">${c.a3 ? yen(c.a3) : ''}</td><td class="n" style="color:var(--acc)">${yen(c.gross)}</td></tr>`; }).join('');
+  $('#daySum').innerHTML = list.length ? `<table><thead><tr><th>講師</th>${kc.map(i => `<th class="n">${i}コマ担当</th>`).join('')}<th class="n">その他出勤</th><th class="n">勤務日数</th><th class="n">勤務コマ数</th><th class="n">事務(h)</th><th class="n">研修(h)</th><th class="n">イベント販促(h)</th><th class="n">交通費</th><th class="n">総支給額</th></tr></thead><tbody>${rows}</tbody></table>` : '';
+}
+function dayTotals(){
+  const m = dayMonth, nd = daysInMonth(m); const col = Array(nd+1).fill(0); let g = 0;
+  document.querySelectorAll('tr[data-sid]').forEach(tr => { const sid = tr.dataset.sid; let t = 0;
+    for(let d=1; d<=nd; d++){ const x = dayCell(m, sid, d) || {}; const v = layer==='o' ? (x.o?1:0) : (+x[layer]||0); t += v; col[d] += v; }
+    tr.querySelector('.rt').textContent = layer==='tr' ? yen(t) : (fmtDays(t)==='0' ? '' : fmtDays(t)); g += t; });
+  document.querySelectorAll('.ct').forEach(td => { const v = col[+td.dataset.ct]; td.textContent = v ? (layer==='tr' ? yen(v) : fmtDays(v)) : ''; });
+  const gt = $('#gt'); if(gt) gt.textContent = layer==='tr' ? yen(g) : fmtDays(g);
+  daySummary();
+}
+function setDay(sid, d, key, val){
+  const m = dayMonth; S.days[m] = S.days[m] || {}; const D = S.days[m][sid] = S.days[m][sid] || {}; const x = D[d] = D[d] || {};
+  if(val===''||val==null||val===false) delete x[key]; else x[key] = val;
+  if(!Object.keys(x).length) delete D[d];
+  if(!Object.keys(D).length) delete S.days[m][sid];
+  persist(); dayTotals();
+}
+bind.days = () => {
+  onMonthPick($('#dSel'), v => { dayMonth = v; render(); });
+  $('#dPrev').onclick = () => { dayMonth = ymAdd(dayMonth,-1); render(); };
+  $('#dNext').onclick = () => { dayMonth = ymAdd(dayMonth,1); render(); };
+  document.querySelectorAll('.sg').forEach(b => b.onclick = () => { layer = b.dataset.l; render(); });
+  const move = (el, dr, dc) => { const t = document.querySelector(`[data-r="${+el.dataset.r+dr}"][data-c="${+el.dataset.c+dc}"]`); if(t){ t.focus(); if(t.select) t.select(); } };
+  document.querySelectorAll('.dc').forEach(i => {
+    i.onchange = () => { const v = i.value.trim().replace(/[０-９．]/g, c => String.fromCharCode(c.charCodeAt(0)-0xFEE0));
+      if(v!=='' && (isNaN(+v) || +v<0 || (layer==='k' && (+v>5 || !Number.isInteger(+v))))){ i.style.borderColor = 'var(--bad)'; toast(layer==='k' ? 'コマ数は0〜5の整数で入力してください' : '0以上の数字を入力してください'); return; }
+      i.style.borderColor = ''; i.value = v; setDay(i.dataset.sid, i.dataset.d, layer, v==='' ? '' : +v); };
+    i.onkeydown = e => { const k = e.key; if(k==='ArrowRight' && i.selectionStart===i.value.length){ e.preventDefault(); move(i,0,1); } else if(k==='ArrowLeft' && i.selectionStart===0){ e.preventDefault(); move(i,0,-1); } else if(k==='ArrowDown' || k==='Enter'){ e.preventDefault(); i.dispatchEvent(new Event('change')); move(i,1,0); } else if(k==='ArrowUp'){ e.preventDefault(); move(i,-1,0); } };
+    i.onfocus = () => i.select();
+  });
+  document.querySelectorAll('.dt').forEach(b => { b.onclick = () => { const on = !b.classList.contains('on'); b.classList.toggle('on', on); b.textContent = on ? '○' : ''; setDay(b.dataset.sid, b.dataset.d, 'o', on ? 1 : ''); };
+    b.onkeydown = e => { const m = {ArrowRight:[0,1],ArrowLeft:[0,-1],ArrowDown:[1,0],ArrowUp:[-1,0]}[e.key]; if(m){ e.preventDefault(); move(b, m[0], m[1]); } }; });
+  if($('#daySum')) dayTotals();
+};
+
+/* --- 月別入力 --- */
+let curMonth = ymAdd(ym(todayStr()), -1);
+const yenOrBlank = v => v ? yen(v) : '';
+function maxKoma(m){
+  const R = allowRates(m); let k = 3;
+  if(has(R.d4) || S.staff.some(st => has((rec(m,st.id)||{}).k4))) k = 4;
+  if(has(R.d5) || S.staff.some(st => has((rec(m,st.id)||{}).k5))) k = 5;
+  return k;
+}
+function vMonthly(){
+  const ms = curMonth+'-01', me = curMonth+'-'+pad(daysInMonth(curMonth));
+  const list = S.staff.filter(s => activeIn(s, ms, me));
+  const pd = payDate(curMonth), R = allowRates(curMonth), K = maxKoma(curMonth);
+  const kcols = Array.from({length:K}, (_,i) => i+1);
+  const cell = (st, f, step='1') => { const dg = dayAgg(curMonth, st.id);
+    if(dg && f in dg.fields) return `<td><input class="cell nw" type="number" value="${dg.fields[f]||''}" disabled title="勤務表から自動" style="opacity:.75;border-style:dashed"></td>`;
+    const r = rec(curMonth, st.id) || {}; return `<td><input class="cell nw mi" type="number" min="0" step="${step}" data-sid="${st.id}" data-f="${f}" value="${esc(r[f]??'')}"></td>`; };
+  const rows = list.map(st => { const P = staffRate(st, curMonth); return `
+    <tr data-row="${st.id}"><td class="nm"><b>${esc(st.name)}</b><div class="small muted">${yen(+P.koma||0)}円/コマ${+P.tr ? '・交通'+yen(+P.tr)+'円/日' : ''}</div></td>
+    ${kcols.map(i => cell(st,'k'+i)).join('')}${cell(st,'od')}
+    ${cell(st,'h1','0.5')}${cell(st,'h2','0.5')}${cell(st,'h3','0.5')}${cell(st,'trx')}${cell(st,'ex')}
+    <td><input class="cell nw mi" type="number" min="0" data-sid="${st.id}" data-f="yk" value="${esc((rec(curMonth,st.id)||{}).yk??'')}"></td>
+    <td><input class="cell nw mi" type="number" min="0" data-sid="${st.id}" data-f="tax" value="${esc((rec(curMonth,st.id)||{}).tax??'')}"></td>
+    <td class="n" data-o="gross"></td><td class="n" data-o="net" style="color:var(--acc)"></td></tr>`; }).join('');
+  return `
+  <h1>月別入力</h1><p class="lead">勤務した月ごとの集計です。「勤務表」に入力した人は、日数・時間・交通費が自動で入ります（点線の欄）。その他手当・有給手当・所得税はここで入力します。</p>
+  <div class="row" style="margin-bottom:14px">
+    <button id="mPrev">◀</button><input type="month" id="mSel" value="${curMonth}"><button id="mNext">▶</button>
+    <span class="tag acc">${jym(curMonth)}勤務分 → 支払日 ${jdw(pd)}</span>
+    <span class="tag">源泉税の納付期限 ${jdw(taxDeadline(pd))}</span>
+  </div>
+  <div class="small muted" style="margin:-4px 0 12px">日次手当 ${kcols.map(i => `${i}コマ ${yen(+R['d'+i]||0)}円`).join('・')} ／ 事務給・その他業務 ${yen(+R.hourly||0)}円/時（「設定」で変更できます）</div>
+  <div class="panel" style="overflow-x:auto">${list.length ? `
+    <table class="mt" style="min-width:${K*52+52+3*58+4*84+300}px"><colgroup><col>${'<col class="d">'.repeat(K+1)}${'<col class="h">'.repeat(3)}${'<col class="y">'.repeat(4)}<col style="width:90px"><col style="width:90px"></colgroup><thead>
+      <tr><th></th><th class="grp" colspan="${K+1}">日次手当の日数（日）</th><th class="grp" colspan="3">その他業務（時間）</th><th class="grp" colspan="4">金額（円）</th><th class="grp" colspan="2">計算結果（円）</th></tr>
+      <tr><th>講師</th>${kcols.map(i => `<th>${i}コマ</th>`).join('')}<th>その他出勤</th><th>研修</th><th>イベント販促</th><th>事務</th><th>交通費</th><th>その他手当</th><th>有給手当</th><th>所得税</th><th class="n">総支給</th><th class="n">差引支給</th></tr>
+    </thead><tbody>${rows}</tbody>
+    <tfoot><tr><td>合計</td><td colspan="${K+8}" class="small" id="sumInfo" style="color:var(--sub);font-weight:400;white-space:normal"></td><td class="n" id="sum-gross"></td><td class="n" id="sum-net"></td></tr></tfoot></table>
+    <div class="note">交通費・有給手当・所得税は空欄なら自動計算です（グレーの数字が自動の値。交通費は勤務日数×日額）。違う金額にしたいときだけ入力してください。勤務がなかった月は「1コマ」に0を入れておくと、有給の判定で「データ不足」になりません。</div>`
+    : '<div class="empty">この月に在籍している講師がいません。</div>'}</div>`;
+}
+function updateMonthRows(){
+  clearMemo(); let g=0, net=0, tax=0, tr=0, wd=0;
+  document.querySelectorAll('tr[data-row]').forEach(tr_ => {
+    const st = S.staff.find(s => s.id===tr_.dataset.row); const c = calc(curMonth, st);
+    const yk = tr_.querySelector('[data-f=yk]'), tx = tr_.querySelector('[data-f=tax]'), tv = tr_.querySelector('[data-f=trx]');
+    if(tv) tv.placeholder = c ? String(c.trAuto) : '';
+    yk.placeholder = c ? (c.ykErr ? '要確認' : yenOrBlank(c.ykAuto) || '0') : '';
+    tx.placeholder = c ? (c.taxNote && !c.taxAuto ? (st.taxType==='manual' ? '入力' : '要入力') : String(c.taxAuto)) : '';
+    tx.title = c ? (TAX_LABEL[c.taxType] + (c.taxNote ? '：'+c.taxNote : '')) : TAX_LABEL[st.taxType||'none'];
+    tx.style.borderColor = c && c.taxNote && c.taxType!=='manual' && !has((rec(curMonth,st.id)||{}).tax) ? 'var(--warn)' : '';
+    yk.style.borderColor = c && c.ykErr && !has((rec(curMonth,st.id)||{}).yk) ? 'var(--warn)' : '';
+    tr_.querySelector('[data-o=gross]').textContent = c ? yen(c.gross) : '';
+    tr_.querySelector('[data-o=net]').textContent = c ? yen(c.net) : '';
+    if(c){ g += c.gross; net += c.net; tax += c.tax; tr += c.a3; wd += c.wd; }
+  });
+  const set = (id,v) => { const e = $('#'+id); if(e) e.textContent = v; };
+  set('sum-gross', yen(g)); set('sum-net', yen(net));
+  set('sumInfo', `勤務日数 ${fmtDays(wd)}日 ／ 交通費 ${yen(tr)}円 ／ 所得税 ${yen(tax)}円 ／ 支給額（交通費を除く）${yen(g-tr)}円`);
+}
+bind.monthly = () => {
+  onMonthPick($('#mSel'), v => { curMonth = v; render(); });
+  $('#mPrev').onclick = () => { curMonth = ymAdd(curMonth,-1); render(); };
+  $('#mNext').onclick = () => { curMonth = ymAdd(curMonth,1); render(); };
+  document.querySelectorAll('.mi').forEach(i => {
+    i.onchange = () => {
+      const v = i.value.trim();
+      if(v!=='' && (isNaN(+v) || +v<0)){ i.style.borderColor = 'var(--bad)'; toast('0以上の数字を入力してください'); return; }
+      i.style.borderColor = '';
+      const m = S.months[curMonth] = S.months[curMonth] || {}; const r = m[i.dataset.sid] = m[i.dataset.sid] || {};
+      r[i.dataset.f] = v==='' ? '' : +v;
+      persist(); updateMonthRows();
+    };
+    i.onkeydown = e => { if(e.key==='Enter'){ e.preventDefault(); const same = [...document.querySelectorAll(`.mi[data-f="${i.dataset.f}"]`)]; const n = same[same.indexOf(i)+1]; if(n) n.focus(), n.select(); } };
+  });
+  updateMonthRows();
+};
+
+/* --- 有給の予算 --- */
+function latestAvg(st, t){
+  for(let i=0; i<6; i++){ const a = avgWage(st, addMonths(t, -i)); if(a.ok) return Object.assign(a, {lag:i}); }
+  return null;
+}
+function budgetOf(st, t, end){
+  const L = ledger(st, t);
+  const add = [];
+  for(let k=0; k<80; k++){ const d = addMonths(st.hire, 6+12*k); if(d > end || (st.retire && d > st.retire)) break; if(d > t){ const g = grantInfo(st, d, k); if(!g.skip && g.days>0) add.push(g); } }
+  const newDays = add.reduce((s,g) => s + g.days, 0);
+  const cur = L.periods.find(p => p.current);
+  const mustNow = cur ? Math.max(0, 5 - cur.taken) : 0;
+  const mustNew = add.filter(g => g.days >= 10).length * 5;
+  const maxDays = L.remain + newDays;
+  const minDays = Math.min(maxDays, mustNow + mustNew);
+  const aw = latestAvg(st, t);
+  return {st, remain:L.remain, add, newDays, mustNow, mustNew, minDays, maxDays, aw,
+    minYen: aw ? roundYen(minDays*aw.v) : null, maxYen: aw ? roundYen(maxDays*aw.v) : null};
+}
+function vBudget(){
+  const t = todayStr(), end = addDays(addMonths(t,12), -1);
+  const B = S.staff.filter(st => st.hire && (!st.retire || st.retire >= t)).map(st => budgetOf(st, t, end));
+  const sum = k => B.reduce((s,b) => s + (b[k]||0), 0);
+  const noAw = B.filter(b => !b.aw);
+  const rows = B.map(b => `<tr>
+    <td><b>${esc(b.st.name)}</b></td>
+    <td class="n">${fmtDays(b.remain)}</td>
+    <td>${b.add.length ? b.add.map(g => `${md(g.date)} <span class="muted">+${g.days}</span>`).join('、') : '<span class="muted">—</span>'}</td>
+    <td class="n">${b.aw ? yen2(b.aw.v) : '<span class="tag warn">データ不足</span>'}</td>
+    <td class="n">${fmtDays(b.minDays)}日</td><td class="n" style="color:var(--warn)">${b.minYen!=null ? '¥'+yen(b.minYen) : '—'}</td>
+    <td class="n">${fmtDays(b.maxDays)}日</td><td class="n" style="color:var(--acc)">${b.maxYen!=null ? '¥'+yen(b.maxYen) : '—'}</td></tr>`).join('');
+  return `
+  <h1>有給の予算</h1><p class="lead">${jd(t)}〜${jd(end)}の1年間に、有給休暇の支払いでかかる金額の見込みです。</p>
+  <div class="cards" style="grid-template-columns:repeat(3,minmax(0,1fr))">
+    <div class="card w"><div class="k">最低ライン（年5日の義務分）</div><div class="v">¥${yen(sum('minYen'))}</div><div class="s">${fmtDays(sum('minDays'))}日分</div></div>
+    <div class="card"><div class="k">最大（全員が全部取った場合）</div><div class="v">¥${yen(sum('maxYen'))}</div><div class="s">${fmtDays(sum('maxDays'))}日分</div></div>
+    <div class="card"><div class="k">1か月あたりの目安（最低〜最大）</div><div class="v" style="font-size:20px">¥${yen(sum('minYen')/12)}〜${yen(sum('maxYen')/12)}</div><div class="s">12で割った金額</div></div>
+  </div>
+  <div class="panel">${B.length ? `<table><thead><tr><th>講師</th><th class="n">今の残日数</th><th>1年以内の付与</th><th class="n">平均賃金（1日）</th><th class="n" colspan="2">最低ライン</th><th class="n" colspan="2">最大</th></tr></thead><tbody>${rows}</tbody>
+    <tfoot><tr><td>合計</td><td class="n">${fmtDays(sum('remain'))}</td><td>+${fmtDays(sum('newDays'))}日</td><td></td><td class="n">${fmtDays(sum('minDays'))}日</td><td class="n">¥${yen(sum('minYen'))}</td><td class="n">${fmtDays(sum('maxDays'))}日</td><td class="n">¥${yen(sum('maxYen'))}</td></tr></tfoot></table>` : '<div class="empty">講師が登録されていません</div>'}
+  <div class="note">最低ライン：年10日以上付与される人が、年5日の取得義務を満たすのに必要な日数（今の期間の不足分＋1年以内に始まる新しい期間の5日）。最大：今の残日数＋1年以内に付与される日数をすべて取った場合。金額は直近の平均賃金で計算した目安で、実際は取得する月の平均賃金で変わります。${noAw.length ? `<br>平均賃金を計算できない人（${noAw.map(b=>esc(b.st.name)).join('、')}）は、前3か月の給与データが入ると金額が出ます。` : ''}</div></div>`;
+}
+
+/* --- 給与明細 --- */
+let slipMonth = ymAdd(ym(todayStr()), -1), slipSel = null, slipPrev = null;
+function wareki(m){ const [y,mo] = m.split('-').map(Number); return y>=2019 ? `令和${y-2018}年${mo}月分` : `${y}年${mo}月分`; }
+function slipHTML(st, m){
+  const c = calc(m, st); if(!c) return '';
+  const L = ledger(st, m+'-'+pad(daysInMonth(m)));
+  const row = (l, v, u, cls='') => `<tr class="${cls}"><td class="l">${l}</td><td class="v">${v===''||v==null ? '' : (typeof v==='number' ? yen(v) : v)}</td><td class="u">${u}</td></tr>`;
+  const K = Math.max(3, c.days[3]||has(c.R.d4) ? 4 : 3, c.days[4]||has(c.R.d5) ? 5 : 3);
+  const kr = Array.from({length:K}, (_,i) => row(`${'１２３４５'[i]}コマ担当（${yen(+c.R['d'+(i+1)]||0)}円）`, c.days[i]||'', '日')).join('');
+  const hl = ['研修会参加','イベント対応・販促活動','その他事務作業'];
+  const msg = esc(S.settings.slipMsg||'');
+  return `<div class="slip">
+    <div class="tt">${esc(S.settings.slipTitle||'給料明細')}</div>
+    <div class="mo">${wareki(m)}</div>
+    <div class="nm"><span>${esc(st.name)}</span><span>様</span></div>
+    <div class="sec">＜講師業務＞</div>
+    <table>${row('勤務コマ数', c.koma||'', 'コマ')}${row('コマ単価', c.komaRate, '円')}${row('① 講師業務支給額', c.a1, '円','tot')}</table>
+    <div class="sec">＜日次手当＞</div>
+    <table>${kr}${row('その他出勤日', c.od||'', '日')}${row('勤務日数合計', c.wd||'', '日')}${row('② 日次手当支給額', c.a2, '円','tot')}</table>
+    <div class="sec">＜交通費＞</div>
+    <table>${row('交通費／日', c.trDay, '円')}${row('③ 交通費支給額', c.a3, '円','tot')}</table>
+    <div class="sec">＜その他業務＞</div>
+    <table>${hl.map((l,i) => row(l, c.h[i]||'', '時間')).join('')}${row('④ その他業務支給額', c.a4, '円','tot')}</table>
+    ${(() => { const sep = S.settings.slipShowYk && (c.a6 || c.lvDays); const a5 = sep ? c.a5 : c.a5 + c.a6;
+      return `<table style="margin-top:8px">${row('⑤ その他手当', a5||'', '円','tot')}</table>
+      ${sep ? `<table style="margin-top:8px">${row(`⑥ 有給休暇手当（${fmtDays(c.lvDays)}日）`, c.a6, '円','tot')}</table>` : ''}
+      <table style="margin-top:12px">${row(sep ? '①～⑥ 総支給額' : '①～⑤ 総支給額', c.gross, '円','tot')}</table>`; })()}
+    <div class="foot">
+      <div class="msg">${msg}</div>
+      <div class="ded"><table>${row('所得税', c.tax, '円')}${row('差引支給額', c.net, '円','tot')}</table></div>
+    </div>
+    <div class="sub">支給日：${jd(payDate(m))}${S.settings.slipShowLeave ? `　／　有給休暇の残日数：${fmtDays(L.remain)}日（${jd(m+'-'+pad(daysInMonth(m)))}時点）` : ''}</div>
+    <div class="of">${esc(S.settings.office||'')}</div>
+  </div>`;
+}
+function vSlip(){
+  const list = S.staff.filter(st => calc(slipMonth, st));
+  if(!slipSel || slipSel.m!==slipMonth) slipSel = {m:slipMonth, ids:new Set(list.map(s => s.id))};
+  if(!slipPrev || !list.some(s => s.id===slipPrev)) slipPrev = list[0] ? list[0].id : null;
+  const rows = list.map(st => { const c = calc(slipMonth, st); return `<tr class="click sp" data-sid="${st.id}" style="${st.id===slipPrev?'background:rgba(59,227,255,.06)':''}">
+    <td><input type="checkbox" class="sc" data-sid="${st.id}" ${slipSel.ids.has(st.id)?'checked':''}></td><td><b>${esc(st.name)}</b></td><td class="n">${yen(c.gross)}</td><td class="n">${yen(c.tax)}</td><td class="n" style="color:var(--acc)">${yen(c.net)}</td></tr>`; }).join('');
+  const prev = slipPrev ? slipHTML(S.staff.find(s => s.id===slipPrev), slipMonth) : '';
+  return `
+  <h1>給与明細</h1><p class="lead">「明細を出力」を押すと印刷画面が開きます。送信先で「PDFに保存」を選ぶとPDFになります（1人1ページ）。</p>
+  <div class="row" style="margin-bottom:14px">
+    <button id="sPrevM">◀</button><input type="month" id="sMon" value="${slipMonth}"><button id="sNextM">▶</button>
+    <span class="tag acc">${jym(slipMonth)}勤務分（支払日 ${jdw(payDate(slipMonth))}）</span><div class="spacer"></div>
+    <button id="sOne">表示中の人だけ出力</button><button class="pri" id="sAll">チェックした人の明細を出力</button>
+  </div>
+  ${list.length ? `<div class="slipgrid">
+    <div class="panel"><table><thead><tr><th><input type="checkbox" id="sChkAll" ${slipSel.ids.size===list.length?'checked':''}></th><th>講師</th><th class="n">総支給</th><th class="n">所得税</th><th class="n">差引支給</th></tr></thead><tbody>${rows}</tbody></table></div>
+    <div class="slipwrap">${prev}</div></div>` : '<div class="panel"><div class="empty">この月の給与データがありません。「月別入力」で入力してください。</div></div>'}`;
+}
+function printSlips(ids){
+  if(!ids.length){ toast('出力する人を選んでください'); return; }
+  clearMemo();
+  $('#print').innerHTML = ids.map(id => slipHTML(S.staff.find(s => s.id===id), slipMonth)).join('');
+  const old = document.title; document.title = `給料明細_${slipMonth}${ids.length===1 ? '_'+S.staff.find(s=>s.id===ids[0]).name.replace(/\s/g,'') : ''}`;
+  setTimeout(() => { window.print(); document.title = old; }, 50);
+}
+bind.slip = () => {
+  onMonthPick($('#sMon'), v => { slipMonth = v; render(); });
+  $('#sPrevM').onclick = () => { slipMonth = ymAdd(slipMonth,-1); render(); };
+  $('#sNextM').onclick = () => { slipMonth = ymAdd(slipMonth,1); render(); };
+  document.querySelectorAll('tr.sp').forEach(r => r.onclick = e => { if(e.target.classList.contains('sc')) return; slipPrev = r.dataset.sid; render(); });
+  document.querySelectorAll('.sc').forEach(c => c.onchange = () => { c.checked ? slipSel.ids.add(c.dataset.sid) : slipSel.ids.delete(c.dataset.sid); const all=$('#sChkAll'); if(all) all.checked = document.querySelectorAll('.sc:not(:checked)').length===0; });
+  const all = $('#sChkAll'); if(all) all.onchange = () => { document.querySelectorAll('.sc').forEach(c => { c.checked = all.checked; all.checked ? slipSel.ids.add(c.dataset.sid) : slipSel.ids.delete(c.dataset.sid); }); };
+  $('#sAll').onclick = () => printSlips(S.staff.filter(s => slipSel && slipSel.ids.has(s.id) && calc(slipMonth, s)).map(s => s.id));
+  $('#sOne').onclick = () => printSlips(slipPrev ? [slipPrev] : []);
+};
+
+/* --- 有給取得 --- */
+let leaveYear = todayStr().slice(0,4), leaveFilter = '';
+function vLeave(){
+  const t = todayStr();
+  const opts = S.staff.filter(s => !s.retire || s.retire >= addMonths(t,-12)).map(s => `<option value="${s.id}">${esc(s.name)}</option>`).join('');
+  const Ls = {}; S.staff.forEach(s => Ls[s.id] = ledger(s));
+  const list = S.leaves.filter(l => l.date.startsWith(leaveYear) && (!leaveFilter || l.sid===leaveFilter)).sort((a,b) => a.date<b.date?1:-1);
+  const rows = list.map(l => {
+    const st = S.staff.find(s => s.id===l.sid); if(!st) return '';
+    const u = Ls[st.id].uses.find(x => x.l.id===l.id);
+    const aw = avgWage(st, l.date);
+    return `<tr><td>${jdw(l.date)}${l.date>t?' <span class="tag acc">予定</span>':''}</td><td><b>${esc(st.name)}</b></td><td class="n">${l.days}日</td>
+      <td class="n">${aw.ok ? yen2(aw.v) : '<span class="tag warn">データ不足</span>'}</td>
+      <td class="n" style="color:var(--acc)">${aw.ok ? '¥'+yen(roundYen(aw.v*l.days)) : '—'}</td>
+      <td>${u && u.over ? `<span class="tag bad">${u.over}日不足</span>` : '<span class="tag ok">OK</span>'}</td>
+      <td class="small">${esc(l.memo||'')}</td><td><button class="sm danger ldel" data-id="${l.id}">削除</button></td></tr>`;
+  }).join('');
+  const years = [...new Set([t.slice(0,4), ...S.leaves.map(l => l.date.slice(0,4))])].sort().reverse();
+  return `
+  <h1>有給取得</h1><p class="lead">取得した日（予定日でも可）を登録します。古い付与分から自動で消化されます。</p>
+  <div class="panel"><h2>登録</h2>
+    <div class="grid4">
+      <label class="f">講師<select id="lSid"><option value="">選択してください</option>${opts}</select></label>
+      <label class="f">取得日<input type="date" id="lDate" value="${t}"></label>
+      <label class="f">日数<select id="lDays"><option value="1">1日</option><option value="0.5">半日（0.5日）</option></select></label>
+      <label class="f">メモ<input id="lMemo" placeholder="時季指定 など"></label>
+    </div>
+    <div class="err" id="lErr"></div>
+    <div class="row"><button class="pri" id="lAdd">登録する</button><span class="small muted" id="lInfo"></span></div>
+  </div>
+  <div class="panel">
+    <div class="row" style="margin-bottom:10px"><h2 style="margin:0">取得一覧</h2><div class="spacer"></div>
+      <select id="lYear">${years.map(y => `<option ${y===leaveYear?'selected':''}>${y}</option>`).join('')}</select>
+      <select id="lFil"><option value="">全員</option>${S.staff.map(s => `<option value="${s.id}" ${s.id===leaveFilter?'selected':''}>${esc(s.name)}</option>`).join('')}</select>
+    </div>
+    ${rows ? `<table><thead><tr><th>取得日</th><th>講師</th><th class="n">日数</th><th class="n">平均賃金（1日）</th><th class="n">有給の支給額</th><th>残日数</th><th>メモ</th><th></th></tr></thead><tbody>${rows}</tbody></table>` : '<div class="empty">この年の取得はまだありません</div>'}
+    <div class="note">平均賃金は、取得した月の前3か月（締め日ベース）の「給与＋交通費」の合計を暦日数で割った額と、勤務日数で割った額の60%（最低保障）を比べ、高い方を採用しています（1銭未満切り捨て）。支給額は円未満を四捨五入しています。</div>
+  </div>`;
+}
+bind.leave = () => {
+  const info = () => { const sid = $('#lSid').value, d = $('#lDate').value; const st = S.staff.find(s => s.id===sid); if(!st || !okDate(d) || !st.hire){ $('#lInfo').textContent=''; return; } const L = ledger(st, d); const aw = avgWage(st, d); $('#lInfo').textContent = `${jd(d)}時点の残り ${fmtDays(L.remain)}日 ／ 平均賃金 ${aw.ok ? yen2(aw.v)+'円' : '前3か月の給与データが不足しています（'+aw.miss.map(jym).join('、')+'）'}`; };
+  $('#lSid').onchange = info; $('#lDate').onchange = info;
+  $('#lAdd').onclick = () => {
+    const sid = $('#lSid').value, date = $('#lDate').value, days = +$('#lDays').value;
+    if(!sid){ $('#lErr').textContent = '講師を選んでください'; return; }
+    if(!okDate(date)){ $('#lErr').textContent = '取得日を正しく入力してください'; return; }
+    const st = S.staff.find(s => s.id===sid);
+    if(date < st.hire){ $('#lErr').textContent = '雇入れ日より前の日付です'; return; }
+    if(S.leaves.some(l => l.sid===sid && l.date===date)){ $('#lErr').textContent = 'この日はすでに登録されています'; return; }
+    const before = ledger(st, date);
+    if(before.remain < days && !confirm(`${jd(date)}時点の残りは${fmtDays(before.remain)}日です。足りませんが登録しますか？`)) return;
+    S.leaves.push({id:uid(), sid, date, days, memo:$('#lMemo').value.trim()});
+    leaveYear = date.slice(0,4); persist(); render(); toast('登録しました');
+  };
+  $('#lYear').onchange = e => { leaveYear = e.target.value; render(); };
+  $('#lFil').onchange = e => { leaveFilter = e.target.value; render(); };
+  document.querySelectorAll('.ldel').forEach(b => b.onclick = () => { if(!confirm('この取得記録を削除しますか？')) return; S.leaves = S.leaves.filter(l => l.id!==b.dataset.id); persist(); render(); toast('削除しました'); });
+};
+
+/* --- 納付集計 --- */
+let taxYear = todayStr().slice(0,4), taxMonth = null;
+function vTax(){
+  const t = todayStr();
+  const months = Array.from({length:12}, (_,i) => payMonthSum(`${taxYear}-${pad(i+1)}`));
+  if(!taxMonth || !taxMonth.startsWith(taxYear)){ const cand = months.filter(m => m.has); const up = cand.find(m => m.dl >= t); taxMonth = (up || cand[cand.length-1] || months[0]).payYm; }
+  const sel = months.find(m => m.payYm===taxMonth);
+  const rows = months.map(m => `<tr class="click tm" data-m="${m.payYm}" style="${m.payYm===taxMonth?'background:rgba(59,227,255,.06)':''}">
+    <td>${jym(m.payYm)}</td><td class="muted">${jym(m.wm)}勤務分</td><td>${m.has ? jdw(m.pd) : '—'}</td>
+    <td class="n">${m.has ? m.n : '—'}</td><td class="n">${m.has ? yen(m.pay) : '—'}</td><td class="n">${m.has ? yen(m.tax) : '—'}</td>
+    <td>${m.has ? `<span class="${m.dl<t?'muted':'tag warn'}">${jdw(m.dl)}</span>` : '—'}</td></tr>`).join('');
+  return `
+  <h1>納付集計</h1><p class="lead">源泉所得税の納付書（給与所得・退職所得等の所得税徴収高計算書）に書き写す数字です。「支払った月」で集計しています。</p>
+  <div class="panel">
+    <div class="row" style="margin-bottom:14px"><h2 style="margin:0">${jym(sel.payYm)}支払分（${jym(sel.wm)}勤務分）</h2><div class="spacer"></div><span class="tag warn">納期限 ${jdw(sel.dl)}</span></div>
+    <div class="big">
+      <div class="bx"><div class="k">支給年月日</div><div class="v" style="font-size:20px">${sel.has ? jd(sel.pd) : '—'}</div></div>
+      <div class="bx"><div class="k">人員</div><div class="v">${sel.n}<span class="small muted"> 人</span></div></div>
+      <div class="bx"><div class="k">支給額（交通費を除く）</div><div class="v">${yen(sel.pay)}</div></div>
+      <div class="bx"><div class="k">税額</div><div class="v">${yen(sel.tax)}</div></div>
+    </div>
+    <div class="note">納付書の「俸給・給料等」の欄に記入します。納付書の書き方に不安がある場合は、税務署や税理士に確認してください。</div>
+  </div>
+  <div class="panel">
+    <div class="row" style="margin-bottom:10px"><h2 style="margin:0">月別一覧</h2><div class="spacer"></div><button id="tPrev">◀</button><b class="mono">${taxYear}</b><button id="tNext">▶</button></div>
+    <table><thead><tr><th>支払月</th><th>対象</th><th>支給年月日</th><th class="n">人員</th><th class="n">支給額</th><th class="n">税額</th><th>納期限</th></tr></thead><tbody>${rows}</tbody>
+    <tfoot><tr><td colspan="4">${taxYear}年 合計</td><td class="n">${yen(months.reduce((s,m)=>s+m.pay,0))}</td><td class="n">${yen(months.reduce((s,m)=>s+m.tax,0))}</td><td></td></tr></tfoot></table>
+  </div>`;
+}
+bind.tax = () => {
+  document.querySelectorAll('tr.tm').forEach(r => r.onclick = () => { taxMonth = r.dataset.m; render(); });
+  $('#tPrev').onclick = () => { taxYear = String(+taxYear-1); taxMonth = null; render(); };
+  $('#tNext').onclick = () => { taxYear = String(+taxYear+1); taxMonth = null; render(); };
+};
+
+/* --- 年間合計 --- */
+let annYear = String(+todayStr().slice(0,4) - (todayStr().slice(5,7)==='01' ? 1 : 0));
+function annualData(y){
+  return S.staff.map(st => {
+    let pay=0, tr=0, tax=0, n=0; const by = [];
+    for(let i=1;i<=12;i++){ const pm = `${y}-${pad(i)}`; const c = calc(ymAdd(pm,-1), st); const p = c ? c.taxable : 0, t = c ? c.a3 : 0, x = c ? c.tax : 0; if(p||t) n++; pay+=p; tr+=t; tax+=x; by.push(p); }
+    return {st, pay, tr, tax, n, by};
+  }).filter(x => x.n > 0);
+}
+function vAnnual(){
+  const D = annualData(annYear);
+  const rows = D.map(x => `<tr><td><b>${esc(x.st.name)}</b>${x.st.retire && x.st.retire.slice(0,4)===annYear ? ' <span class="tag">'+jd(x.st.retire)+'退職</span>' : ''}</td><td class="n">${x.n}</td><td class="n" style="color:var(--acc)">${yen(x.pay)}</td><td class="n">${yen(x.tr)}</td><td class="n">${yen(x.tax)}</td></tr>`).join('');
+  const sum = k => D.reduce((s,x) => s + x[k], 0);
+  return `
+  <h1>年間合計</h1><p class="lead">${annYear}年1月〜12月に<b>支払った</b>給与の合計です（前年12月勤務分〜${annYear}年11月勤務分）。源泉徴収票・給与支払報告書の作成に使えます。</p>
+  <div class="row" style="margin-bottom:14px"><button id="aPrev">◀</button><b class="mono" style="font-size:18px">${annYear}年</b><button id="aNext">▶</button><div class="spacer"></div><button id="aCsv">CSVで書き出す</button></div>
+  <div class="cards" style="grid-template-columns:repeat(3,minmax(0,1fr))">
+    <div class="card"><div class="k">支払金額の合計（交通費を除く）</div><div class="v">¥${yen(sum('pay'))}</div></div>
+    <div class="card"><div class="k">源泉徴収税額の合計</div><div class="v">¥${yen(sum('tax'))}</div></div>
+    <div class="card"><div class="k">交通費の合計</div><div class="v">¥${yen(sum('tr'))}</div></div>
+  </div>
+  <div class="panel">${rows ? `<table><thead><tr><th>講師</th><th class="n">支払回数</th><th class="n">支払金額（交通費を除く）</th><th class="n">交通費</th><th class="n">源泉徴収税額</th></tr></thead><tbody>${rows}</tbody>
+    <tfoot><tr><td>合計（${D.length}人）</td><td></td><td class="n">${yen(sum('pay'))}</td><td class="n">${yen(sum('tr'))}</td><td class="n">${yen(sum('tax'))}</td></tr></tfoot></table>` : '<div class="empty">この年の支払データがありません</div>'}
+  <div class="note">交通費は非課税の範囲内である前提で、支払金額から除いています。</div></div>`;
+}
+bind.annual = () => {
+  $('#aPrev').onclick = () => { annYear = String(+annYear-1); render(); };
+  $('#aNext').onclick = () => { annYear = String(+annYear+1); render(); };
+  $('#aCsv').onclick = () => { const D = annualData(annYear); csvDownload(`年間合計_${annYear}.csv`, [['講師','支払回数','支払金額(交通費除く)','交通費','源泉徴収税額', ...Array.from({length:12},(_,i)=>`${i+1}月支払`)], ...D.map(x => [x.st.name, x.n, x.pay, x.tr, x.tax, ...x.by])]); };
+};
+
+/* --- 設定・バックアップ --- */
+function vSettings(){
+  const st = S.settings;
+  return `
+  <h1>設定・バックアップ</h1><p class="lead">データはこのパソコンのこのブラウザに保存されています。</p>
+  <div class="panel"><h2>基本</h2>
+    <div class="grid2"><label class="f">教室名（左上と給与明細に表示）<input id="sOffice" value="${esc(st.office)}" placeholder="〇〇教室"></label>
+    <label class="f">利用開始日（これより前に終わった期間は「年5日未達」の警告を出しません）<input id="sStart" type="date" value="${esc(st.startDate)}"></label></div>
+    <div class="note">使い始める前に取った有給も、今の付与期間の分は「有給取得」に登録しておくと、残日数と年5日の判定が正しくなります。</div>
+  </div>
+  <div class="panel"><h2>手当の単価（全員共通）</h2>
+    <table><thead><tr><th>適用開始月</th><th>1コマ担当</th><th>2コマ担当</th><th>3コマ担当</th><th>4コマ担当</th><th>5コマ担当</th><th>事務給・その他業務（時給）</th><th></th></tr></thead><tbody>
+    ${st.rates.map((r,i) => `<tr><td><input type="month" class="ar" data-i="${i}" data-f="from" value="${esc(r.from==='2000-01'?'':r.from)}"></td>${['d1','d2','d3','d4','d5','hourly'].map(f => `<td><input type="number" min="0" class="cell ar" data-i="${i}" data-f="${f}" value="${esc(r[f])}" ${f==='d4'||f==='d5'?'placeholder="使わない"':''}></td>`).join('')}<td>${st.rates.length>1?`<button class="sm danger arDel" data-i="${i}">削除</button>`:''}</td></tr>`).join('')}
+    </tbody></table>
+    <div class="row" style="margin-top:10px"><button id="arAdd">＋ 新しい単価を追加（最低賃金の改定時など）</button><button class="pri" id="arSave">単価を保存</button><span class="err" id="arErr"></span></div>
+    <div class="note">日次手当は「その日に担当したコマ数」ごとの1日あたりの金額です。改定したときは行を追加して適用開始月を入れてください（過去の月は前の単価のまま計算されます）。適用開始月が空欄の行は「最初から」の単価です。4コマ・5コマ担当は使うときだけ入力してください。</div>
+  </div>
+  <div class="panel"><h2>給与明細の文面</h2>
+    <div class="grid2"><label class="f">タイトル<input id="slT" value="${esc(st.slipTitle)}"></label><label class="f">メッセージ（改行できます）<textarea id="slM" rows="3">${esc(st.slipMsg)}</textarea></label></div>
+    <label style="display:flex;gap:8px;align-items:center;margin-top:10px;font-size:13px"><input type="checkbox" id="slL" ${st.slipShowLeave?'checked':''}> 明細に有給休暇の残日数を表示する</label>
+    <label style="display:flex;gap:8px;align-items:center;margin-top:6px;font-size:13px"><input type="checkbox" id="slY" ${st.slipShowYk?'checked':''}> 有給休暇手当を「⑥」として分けて表示する（オフのときは⑤その他手当に含めて表示）</label>
+    <div class="small muted" style="margin-top:6px">明細の一番下には、上の「教室名」が入ります（例：明光義塾 北巽教室）。</div>
+  </div>
+  <div class="panel"><h2>Googleスプレッドシート連携</h2>
+    <div class="grid2">
+      <label class="f">ウェブアプリのURL<input id="sUrl" value="${esc(st.gasUrl)}" placeholder="https://script.google.com/macros/s/.../exec"></label>
+      <label class="f">合言葉（Apps Scriptに書いたものと同じ）<input id="sKey" type="password" value="${esc(st.gasKey)}"></label>
+    </div>
+    <div class="row" style="margin-top:12px"><button class="pri" id="sSaveConn">保存して接続テスト</button><button id="sPush">今すぐシートに保存</button><button id="sPull">シートから復元</button></div>
+    <div class="small muted" style="margin-top:8px">最終保存：${st.lastSync ? new Date(st.lastSync).toLocaleString('ja-JP') : 'まだありません'}</div>
+    <div class="note">設定すると、入力するたびに数秒後、自動でシートに保存されます。設定方法は手順書を見てください。</div>
+  </div>
+  <div class="panel"><h2>エクセルの給料明細から取り込む</h2>
+    <div class="row"><button class="pri" id="xIn">明細のエクセルを選ぶ（複数可）</button><input type="file" id="xFile" accept=".xlsx" multiple style="display:none"></div>
+    <div class="note">これまで使っていた「給料明細作成」のエクセルを読み込むと、講師の登録、月ごとの日数・時間・手当・所得税、コマ単価と交通費の履歴、手当の単価がまとめて入ります。何か月分でも一度に選べます。取り込んだ後、各講師の採用日（雇入れ日）を入れてください。</div>
+  </div>
+  <div class="panel"><h2>バックアップファイル</h2>
+    <div class="row"><button id="bOut">バックアップを書き出す</button><button id="bIn">バックアップを読み込む</button><input type="file" id="bFile" accept=".json,application/json" style="display:none"></div>
+    <div class="note">年度末など、ときどき書き出してUSBメモリなどに保存しておいてください。読み込むと、今のデータは置き換わります。</div>
+  </div>
+  <div class="panel"><h2>CSV（エクセルで開く用）</h2>
+    <div class="row"><button id="cLedger">有給管理簿</button><button id="cMonth">月別データ（全期間）</button><button id="cStaff">講師名簿</button></div>
+  </div>`;
+}
+bind.settings = () => {
+  $('#sOffice').onchange = e => { S.settings.office = e.target.value.trim(); persist(); render(); };
+  const readAr = () => document.querySelectorAll('.ar').forEach(i => { const r = S.settings.rates[+i.dataset.i]; const v = i.value.trim(); r[i.dataset.f] = i.dataset.f==='from' ? (v||'2000-01') : (v==='' ? '' : +v); });
+  $('#arAdd').onclick = () => { readAr(); const last = S.settings.rates[S.settings.rates.length-1] || {}; S.settings.rates.push(Object.assign({}, last, {from:ym(todayStr())})); render(); };
+  document.querySelectorAll('.arDel').forEach(b => b.onclick = () => { if(!confirm('この単価の行を削除しますか？')) return; readAr(); S.settings.rates.splice(+b.dataset.i,1); persist(); render(); });
+  $('#arSave').onclick = () => { readAr(); const f = S.settings.rates.map(r => r.from); if(new Set(f).size!==f.length){ $('#arErr').textContent = '同じ適用開始月の行が2つあります'; return; } S.settings.rates.sort((a,b) => a.from<b.from?-1:1); persist(); render(); toast('単価を保存しました'); };
+  $('#slT').onchange = e => { S.settings.slipTitle = e.target.value; persist(); };
+  $('#slY').onchange = e => { S.settings.slipShowYk = e.target.checked; persist(); };
+  $('#slL').onchange = e => { S.settings.slipShowLeave = e.target.checked; persist(); };
+  $('#slM').onchange = e => { S.settings.slipMsg = e.target.value; persist(); };
+  $('#sStart').onchange = e => { S.settings.startDate = e.target.value; persist(); toast('保存しました'); };
+  $('#sSaveConn').onclick = async () => {
+    S.settings.gasUrl = $('#sUrl').value.trim(); S.settings.gasKey = $('#sKey').value; persist(false);
+    if(!S.settings.gasUrl){ setSync(); toast('連携を解除しました'); return; }
+    if(!/^https:\/\/script\.google\.com\//.test(S.settings.gasUrl)){ toast('URLが正しくないようです'); return; }
+    const ok = await syncNow(); toast(ok ? '接続できました。シートに保存しました' : '接続できませんでした。URLと合言葉を確認してください'); render();
+  };
+  $('#sPush').onclick = async () => { const ok = await syncNow(); toast(ok ? 'シートに保存しました' : '保存できませんでした'); render(); };
+  $('#sPull').onclick = pullFromSheet;
+  $('#xIn').onclick = () => $('#xFile').click();
+  $('#xFile').onchange = async e => { const fs = [...e.target.files]; e.target.value = ''; if(fs.length) await importExcel(fs); };
+  $('#bOut').onclick = () => { download(`有給管理バックアップ_${todayStr()}.json`, JSON.stringify(S, null, 1), 'application/json'); };
+  $('#bIn').onclick = () => $('#bFile').click();
+  $('#bFile').onchange = async e => {
+    const f = e.target.files[0]; if(!f) return;
+    try{ const d = JSON.parse(await f.text()); if(!d || !Array.isArray(d.staff) || typeof d.months!=='object') throw 0;
+      if(!confirm(`講師${d.staff.length}人分のデータを読み込みます。今のデータは置き換わります。よろしいですか？`)) return;
+      const keep = S.settings; S = Object.assign(EMPTY(), d); S.settings = Object.assign({}, d.settings||{}, {gasUrl:keep.gasUrl, gasKey:keep.gasKey, lastSync:keep.lastSync});
+      persist(); render(); toast('読み込みました');
+    }catch(err){ toast('このファイルは読み込めません'); }
+  };
+  $('#cLedger').onclick = csvLedger;
+  $('#cMonth').onclick = () => {
+    clearMemo(); const rows = monthlyRows();
+    csvDownload(`月別データ_${todayStr()}.csv`, rows);
+  };
+  $('#cStaff').onclick = () => csvDownload(`講師名簿_${todayStr()}.csv`, [['講師','雇入れ日','退職日','週の所定労働日数','実績判定','メモ'], ...S.staff.map(s => [s.name, s.hire, s.retire||'', CAT_LABEL[s.cat||5], s.auto?'する':'しない', s.memo||''])]);
+};
+function monthlyRows(){
+  const rows = [['勤務月','支払日','講師','勤務コマ数','勤務日数','①講師業務','②日次手当','③交通費','④その他業務','⑤その他手当','⑥有給手当','総支給額','支給額(交通費除く)','所得税','差引支給額']];
+  Object.keys(S.months).sort().forEach(m => S.staff.forEach(st => { const c = calc(m, st); if(c) rows.push([m, payDate(m), st.name, c.koma, c.wd, c.a1, c.a2, c.a3, c.a4, c.a5, c.a6, c.gross, c.taxable, c.tax, c.net]); }));
+  return rows;
+}
+function csvLedger(){
+  const rows = [['講師','雇入れ日','区分','日付','日数','基準日(消化した付与分)','失効日','備考']];
+  S.staff.forEach(st => {
+    const L = ledger(st);
+    L.grants.filter(g => !g.future).forEach(g => rows.push([st.name, st.hire, '付与', g.date, g.skip ? 0 : g.days, g.date, addDays(g.expiry,-1), g.skip ? '付与なし' : `勤続${g.years}年・${CAT_LABEL[g.cat]}(${g.src})`]));
+    L.grants.filter(g => g.pre > 0).forEach(g => rows.push([st.name, st.hire, '取得（利用開始前の合計）', '', g.pre, g.date, '', '開始前に使った日数']));
+    L.uses.forEach(u => rows.push([st.name, st.hire, '取得', u.l.date, u.l.days, u.alloc.map(a => a.date).join(' / '), '', (u.over ? `${u.over}日不足 ` : '') + (u.l.memo||'')]));
+  });
+  csvDownload(`有給管理簿_${todayStr()}.csv`, rows);
+}
+function csvDownload(name, rows){
+  const body = rows.map(r => r.map(v => { const s = String(v??''); return /[",\n]/.test(s) ? '"'+s.replace(/"/g,'""')+'"' : s; }).join(',')).join('\r\n');
+  download(name, '﻿' + body, 'text/csv');
+}
+function download(name, text, type){
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], {type: type+';charset=utf-8'})); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+}
+
+/* ========== エクセル（.xlsx）の読み込み ========== */
+async function readXlsx(file){
+  const buf = new Uint8Array(await file.arrayBuffer()); const dv = new DataView(buf.buffer);
+  let e = buf.length - 22; while(e >= 0 && dv.getUint32(e, true) !== 0x06054b50) e--;
+  if(e < 0) throw new Error('xlsxファイルではありません');
+  const cnt = dv.getUint16(e+10, true); let off = dv.getUint32(e+16, true); const files = {};
+  for(let i=0; i<cnt; i++){
+    const comp = dv.getUint16(off+10, true), csize = dv.getUint32(off+20, true), nl = dv.getUint16(off+28, true), xl = dv.getUint16(off+30, true), cl = dv.getUint16(off+32, true), lo = dv.getUint32(off+42, true);
+    files[new TextDecoder().decode(buf.subarray(off+46, off+46+nl))] = {comp, csize, lo}; off += 46+nl+xl+cl;
+  }
+  const get = async name => { const f = files[name]; if(!f) return null; const st = f.lo + 30 + dv.getUint16(f.lo+26, true) + dv.getUint16(f.lo+28, true); const data = buf.subarray(st, st+f.csize);
+    if(f.comp === 0) return new TextDecoder().decode(data);
+    const out = await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer(); return new TextDecoder().decode(out); };
+  const P = x => new DOMParser().parseFromString(x, 'application/xml');
+  const ss = []; const sst = await get('xl/sharedStrings.xml');
+  if(sst) for(const si of P(sst).getElementsByTagName('si')) ss.push([...si.getElementsByTagName('t')].filter(t => t.parentNode.nodeName !== 'rPh').map(t => t.textContent).join(''));
+  const wb = P(await get('xl/workbook.xml')), rel = {};
+  for(const r of P(await get('xl/_rels/workbook.xml.rels')).getElementsByTagName('Relationship')) rel[r.getAttribute('Id')] = r.getAttribute('Target');
+  const sheets = [];
+  for(const sh of wb.getElementsByTagName('sheet')){
+    const rid = sh.getAttribute('r:id') || sh.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships','id');
+    let t = rel[rid]; if(!t) continue; t = t.startsWith('/') ? t.slice(1) : 'xl/' + t.replace(/^\.\//, '');
+    const x = await get(t); if(!x) continue; const cells = {};
+    for(const c of P(x).getElementsByTagName('c')){
+      const ty = c.getAttribute('t'), v = c.getElementsByTagName('v')[0], f = c.getElementsByTagName('f')[0]; let val = null;
+      if(ty==='s') val = v ? ss[+v.textContent] : null;
+      else if(ty==='inlineStr') val = [...c.getElementsByTagName('t')].map(t => t.textContent).join('');
+      else if(ty==='str' || ty==='e') val = v ? v.textContent : null;
+      else val = v ? +v.textContent : null;
+      cells[c.getAttribute('r')] = {v:val, f: f ? f.textContent : null};
+    }
+    sheets.push({name:sh.getAttribute('name'), cells});
+  }
+  return sheets;
+}
+const z2h = x => String(x??'').replace(/[０-９．，]/g, c => String.fromCharCode(c.charCodeAt(0)-0xFEE0));
+const normName = x => String(x||'').replace(/[\s　]/g, '');
+function parseSlips(sheet){
+  const C = sheet.cells, val = a => C[a] ? C[a].v : null, out = [];
+  for(const [lab, vc, tc] of [['A','C','D'], ['G','I','J']]){
+    const name = val(lab+'5'); if(typeof name !== 'string' || !name.trim()) continue;
+    const mo = z2h(val(lab+'3')).match(/令和\s*(\d+)\s*年\s*(\d+)\s*月/); if(!mo) continue;
+    const m = `${2018 + +mo[1]}-${pad(+mo[2])}`;
+    const rec = {k:[0,0,0,0,0], od:0, h:[0,0,0], ex:0}, info = {};
+    for(let r=6; r<=70; r++){
+      const L = val(lab+r); if(typeof L !== 'string') continue;
+      const l = z2h(L).replace(/[\s　]/g, ''), v = +val(vc+r) || 0; let mm;
+      if((mm = l.match(/^(\d)コマ担当[（(]([\d,]+)円/))){ rec.k[+mm[1]-1] = v; info['d'+mm[1]] = +mm[2].replace(/,/g,''); }
+      else if(l === 'コマ単価') info.koma = v;
+      else if(l === 'その他出勤日') rec.od = v;
+      else if(/^交通費[／/]日/.test(l)) info.trDay = v;
+      else if(l.includes('交通費支給額')) info.a3 = v;
+      else if(l.startsWith('研修')) rec.h[0] += v;
+      else if(l.includes('イベント') || l.includes('販促')) rec.h[1] += v;
+      else if(l.includes('事務作業')) rec.h[2] += v;
+      else if(l.includes('その他業務支給額')){ info.a4 = v; const f = C[vc+r] && C[vc+r].f, fm = f && f.match(/\*\s*([\d.]+)\s*$/); if(fm) info.hourly = +fm[1]; }
+      else if(l.includes('その他手当')) rec.ex = v;
+      else if(l.includes('総支給額')) info.gross = val(vc+r)==='' || val(vc+r)==null ? null : v;
+    }
+    for(let r=6; r<=70; r++) if(String(val(tc+r)||'').replace(/[\s　]/g,'') === '所得税'){ info.tax = +val(tc+(r+1)) || 0; break; }
+    const hrs = rec.h[0]+rec.h[1]+rec.h[2];
+    if(!info.hourly && info.a4 && hrs) info.hourly = Math.round(info.a4/hrs);
+    if(!info.gross && !rec.k.some(x => x) && !rec.ex) continue;
+    out.push({name:name.trim(), m, rec, info, sheet:sheet.name});
+  }
+  return out;
+}
+function importPlan(items){
+  const map = new Map(), conflicts = [];
+  for(const it of items){ const key = normName(it.name)+'|'+it.m; const p = map.get(key);
+    if(p && JSON.stringify([p.rec, p.info.gross, p.info.tax]) !== JSON.stringify([it.rec, it.info.gross, it.info.tax])) conflicts.push(`${it.name}（${jym(it.m)}）：「${p.sheet}」と「${it.sheet}」で内容が違うため「${it.sheet}」を採用`);
+    map.set(key, it); }
+  const list = [...map.values()].sort((a,b) => a.m<b.m ? -1 : 1);
+  const names = [...new Set(list.map(x => normName(x.name)))];
+  const newNames = names.filter(n => !S.staff.some(s => normName(s.name)===n)).map(n => list.find(x => normName(x.name)===n).name);
+  const overwrite = list.filter(it => { const st = S.staff.find(s => normName(s.name)===normName(it.name)); return st && rec(it.m, st.id); }).length;
+  return {list, conflicts, newNames, overwrite, months:[...new Set(list.map(x => x.m))]};
+}
+function applyImport(plan){
+  const byStaff = new Map();
+  for(const it of plan.list){
+    let st = S.staff.find(s => normName(s.name)===normName(it.name));
+    if(!st){ st = {id:uid(), name:it.name, hire:'', retire:'', cat:'3', auto:true, ov:{}, pre:{}, memo:'', taxType:'none', rates:[], imported:true}; S.staff.push(st); }
+    if(!byStaff.has(st)) byStaff.set(st, []); byStaff.get(st).push(it);
+    const r = it.rec, wd = r.k.reduce((a,b) => a+b, 0) + r.od;
+    const o = {k1:r.k[0], k2:r.k[1], k3:r.k[2], od:r.od, h1:r.h[0], h2:r.h[1], h3:r.h[2], ex:r.ex, tax:it.info.tax ?? ''};
+    if(r.k[3]) o.k4 = r.k[3]; if(r.k[4]) o.k5 = r.k[4];
+    for(const k in o) if(o[k]===0 && !['tax'].includes(k)) o[k] = '';
+    const trD = +it.info.trDay || 0; if(it.info.a3 != null && it.info.a3 !== wd*trD) o.trx = it.info.a3;
+    S.months[it.m] = S.months[it.m] || {}; S.months[it.m][st.id] = o;
+  }
+  for(const [st, items] of byStaff){
+    const obs = items.map(it => ({from:it.m, koma:+it.info.koma||0, tr:+it.info.trDay||0}));
+    if(st.imported && !st.rates.length){
+      const rows = []; for(const o of obs){ const last = rows[rows.length-1]; if(!last || last.koma!==o.koma || last.tr!==o.tr) rows.push(o); }
+      if(rows[0]) rows[0].from = '2000-01'; st.rates = rows;
+    } else {
+      for(const o of obs){ const cur = staffRate(st, o.from); if(+cur.koma!==o.koma || +cur.tr!==o.tr){ st.rates = st.rates.filter(x => x.from!==o.from); st.rates.push(o); st.rates.sort((a,b) => a.from<b.from ? -1 : 1); } }
+      const rows = []; for(const x of st.rates){ const last = rows[rows.length-1]; if(!last || +last.koma!==+x.koma || +last.tr!==+x.tr) rows.push(x); } st.rates = rows;
+    }
+    if(st.imported && (st.taxType||'none')==='none'){
+      for(const it of items){ const base = (it.info.gross||0) - (it.info.a3||0); if(it.info.tax > 0 && base > 0){ const q = it.info.tax/base; if(q > 0.2 && q < 0.21) st.taxType = 'nonres'; else if(q > 0.029 && q < 0.032) st.taxType = 'otsu'; else st.taxType = 'manual'; } }
+    }
+    delete st.imported;
+  }
+  const ms = plan.months.slice().sort(), rows = []; let cur = null;
+  for(const m of ms){
+    const its = plan.list.filter(x => x.m===m); const o = {d1:'',d2:'',d3:'',d4:'',d5:'', hourly:(cur||{}).hourly||''};
+    for(const it of its){ for(const k of ['d1','d2','d3','d4','d5','hourly']) if(it.info[k]) o[k] = it.info[k]; }
+    if(!o.d1 && cur) Object.assign(o, {d1:cur.d1, d2:cur.d2, d3:cur.d3, d4:cur.d4, d5:cur.d5});
+    if(!cur || ['d1','d2','d3','d4','d5','hourly'].some(k => (o[k]||'') !== (cur[k]||''))){ rows.push(Object.assign({}, o, {from:m})); cur = o; }
+  }
+  if(rows.length){
+    const lastImp = ms[ms.length-1];
+    const keep = (S.settings.rates||[]).filter(x => x.from > lastImp);
+    const base = {d1:'',d2:'',d3:'',d4:'',d5:'',hourly:''};
+    S.settings.rates = rows.map((x,i) => Object.assign({}, base, x, i===0 ? {from:'2000-01'} : {})).concat(keep);
+  }
+  persist(); clearMemo();
+  const diffs = [];
+  for(const it of plan.list){ if(it.info.gross==null) continue; const st = S.staff.find(s => normName(s.name)===normName(it.name)); const c = calc(it.m, st);
+    if(!c || c.gross !== it.info.gross) diffs.push(`${it.name}（${jym(it.m)}）：エクセル ${yen(it.info.gross)}円 → アプリ ${c ? yen(c.gross) : '—'}円`); }
+  return diffs;
+}
+async function importExcel(files){
+  const items = []; const errs = [];
+  for(const f of files){ try{ const sheets = await readXlsx(f); for(const sh of sheets) items.push(...parseSlips(sh)); }catch(e){ errs.push(`${f.name}：${e.message}`); } }
+  if(!items.length){ toast('明細が見つかりませんでした'); openResult('読み込めませんでした', ['給料明細のシート（A5に名前、A3に「令和○年○月分」）が見つかりませんでした。', ...errs]); return; }
+  const plan = importPlan(items);
+  const msg = `${plan.list.length}件の明細（${plan.months.length}か月分：${jym(plan.months[0])}〜${jym(plan.months[plan.months.length-1])}）を読み込みます。\n` +
+    (plan.newNames.length ? `\n新しく登録する講師（${plan.newNames.length}人）：${plan.newNames.join('、')}\n` : '') +
+    (plan.overwrite ? `\nすでに入力済みの月のデータ ${plan.overwrite}件 は、エクセルの内容で上書きされます。\n` : '') + '\nよろしいですか？';
+  if(!confirm(msg)) return;
+  const diffs = applyImport(plan);
+  render();
+  openResult('読み込みが終わりました', [
+    `${plan.list.length}件の明細を取り込みました。${diffs.length ? '' : 'すべての総支給額がエクセルと一致しています。'}`,
+    ...(plan.newNames.length ? [`新しく登録した講師には、「ホーム」の講師の行から採用日（雇入れ日）を入れてください。`] : []),
+    ...(diffs.length ? ['エクセルと総支給額が合わなかった明細：', ...diffs] : []),
+    ...(plan.conflicts.length ? ['同じ人・同じ月の明細が複数ありました：', ...plan.conflicts] : []),
+    ...errs]);
+}
+function openResult(title, lines){
+  $('#modal').innerHTML = `<div class="row"><h1>${esc(title)}</h1><div class="spacer"></div><button id="mClose">閉じる</button></div><div style="margin-top:12px">${lines.map(l => `<p style="margin:6px 0">${esc(l)}</p>`).join('')}</div>`;
+  $('#mClose').onclick = closeModal; $('#modalBg').classList.add('on');
+}
+
+/* ========== スプレッドシート連携 ========== */
+let syncTimer = null;
+function setSync(state, msg){
+  const dot = $('#syncDot'), tx = $('#syncText');
+  if(!S.settings.gasUrl){ dot.className = 'dot'; tx.textContent = 'シート連携：未設定'; return; }
+  if(state==='busy'){ dot.className = 'dot busy'; tx.textContent = 'シートに保存中…'; }
+  else if(state==='err'){ dot.className = 'dot err'; tx.textContent = 'シート保存に失敗' + (msg ? `（${msg}）` : ''); }
+  else { dot.className = 'dot ok'; tx.textContent = S.settings.lastSync ? `シート保存済み ${new Date(S.settings.lastSync).toLocaleTimeString('ja-JP',{hour:'2-digit',minute:'2-digit'})}` : 'シート連携：接続待ち'; }
+}
+function scheduleSync(){ if(!S.settings.gasUrl) return; clearTimeout(syncTimer); setSync('busy'); syncTimer = setTimeout(syncNow, 2500); }
+async function syncNow(){
+  const {gasUrl, gasKey} = S.settings; if(!gasUrl) return false;
+  clearTimeout(syncTimer); setSync('busy');
+  try{
+    const res = await fetch(gasUrl, {method:'POST', body: JSON.stringify({key:gasKey, action:'save', data:S, view:{monthly:(clearMemo(), monthlyRows())}})});
+    const j = await res.json(); if(!j.ok) throw new Error(j.error==='key' ? '合言葉が違います' : (j.error||'失敗'));
+    S.settings.lastSync = new Date().toISOString(); persist(false); setSync('ok'); return true;
+  }catch(e){ setSync('err', e.message && e.message.length < 20 ? e.message : ''); return false; }
+}
+async function pullFromSheet(){
+  const {gasUrl, gasKey} = S.settings; if(!gasUrl){ toast('先にURLを設定してください'); return; }
+  try{
+    const res = await fetch(gasUrl + '?key=' + encodeURIComponent(gasKey)); const j = await res.json();
+    if(!j.ok) throw new Error(j.error==='key' ? '合言葉が違います' : (j.error||''));
+    if(!j.data){ toast('シートにまだデータがありません'); return; }
+    if(!confirm(`シートのデータ（講師${j.data.staff.length}人、${j.data.updatedAt ? new Date(j.data.updatedAt).toLocaleString('ja-JP')+'時点' : ''}）で置き換えます。よろしいですか？`)) return;
+    const keep = S.settings; S = Object.assign(EMPTY(), j.data); S.settings = Object.assign({}, j.data.settings||{}, {gasUrl:keep.gasUrl, gasKey:keep.gasKey, lastSync:keep.lastSync});
+    persist(false); render(); toast('シートから復元しました');
+  }catch(e){ toast('復元できませんでした ' + (e.message||'')); }
+}
+
+/* ========== 起動 ========== */
+document.querySelectorAll('.nav').forEach(b => b.onclick = () => go(b.dataset.view));
+$('#modalBg').onclick = e => { if(e.target.id==='modalBg') closeModal(); };
+document.addEventListener('keydown', e => { if(e.key==='Escape') closeModal(); });
+load(); go('home'); setSync(S.settings.lastSync ? 'ok' : '');
+</script>
+</body>
+</html>
