@@ -195,7 +195,7 @@ th.grp em{display:block;font-style:normal;font-size:11px;color:var(--sub);font-w
 'use strict';
 /* ========== データ ========== */
 const STORE_KEY = 'yukyu-kanri-v1';
-const EMPTY = () => ({version:1, staff:[], months:{}, days:{}, leaves:[], settings:{office:'', gasUrl:'', gasKey:'', startDate:'', rates:[{from:'2000-01', d1:515, d2:825, d3:1130, d4:'', d5:'', hourly:1231}], slipTitle:'給料明細', slipShowLeave:false, slipShowYk:false, slipMsg:'日々の授業、お疲れ様です。\n今月もありがとうございました。\n来月もまたよろしくお願いします！！'}, updatedAt:null});
+const EMPTY = () => ({version:1, staff:[], months:{}, days:{}, att:{}, leaves:[], settings:{office:'', gasUrl:'', gasKey:'', startDate:'', rates:[{from:'2000-01', d1:515, d2:825, d3:1130, d4:'', d5:'', hourly:1231}], slipTitle:'給料明細', slipShowLeave:false, slipShowYk:false, slipMsg:'日々の授業、お疲れ様です。\n今月もありがとうございました。\n来月もまたよろしくお願いします！！'}, updatedAt:null});
 let S = EMPTY();
 let storageOK = true;
 function load(){
@@ -261,30 +261,46 @@ function catFromAnnual(n){ if(n>=217) return 5; if(n>=169) return 4; if(n>=121) 
 /* 付与日数の判定：実際の勤務日数（＋有給を取った日数）だけで決める
    ・初回（入社6か月）：その6か月の日数×2
    ・2回目以降：付与日までの1年間の日数。1年分そろわなければ直近6か月×2、それもなければある月から推定 */
-function monthDays(st, m){
-  const c = calc(m, st);
-  if(c) return c.wd + S.leaves.filter(l => l.sid===st.id && ym(l.date)===m).reduce((t,l) => t + (+l.days||0), 0);
-  const p = (st.past||{})[m]; if(p!=='' && p!=null && !isNaN(+p)) return +p;
+/* その月に出勤した日（日付つき）。勤務表 → 担当表から取り込んだ出勤日 の順で探す */
+function workedDates(st, m){
+  const D = (S.days[m]||{})[st.id];
+  if(D){ const set = new Set(); for(const d in D){ const x = D[d]||{}; if(+x.k>0 || (+x.h1||0)+(+x.h2||0)+(+x.h3||0)>0 || x.o) set.add(+d); } return {set, extra:0}; }
+  const A = ((S.att||{})[m]||{})[st.id];
+  if(A && A.length){ const set = new Set(A.map(Number)); const c = calc(m, st); return {set, extra: c ? Math.max(0, c.wd - set.size) : 0}; }
   return null;
 }
-function sumMonths(st, from, to){
-  let sum = 0, n = 0, have = 0;
-  for(let m = from; m <= to && n < 40; m = ymAdd(m,1)){ n++; const v = monthDays(st, m); if(v!=null){ sum += v; have++; } }
-  return {sum, n, have};
+/* from〜to（日付を含む）の勤務日数＋有給を取った日数。日付がない月は、その月の日数を日割りで按分 */
+function countRange(st, from, to){
+  let count = 0, cov = 0, missing = false; const real = new Set();
+  for(let m = ym(from), n = 0; m <= ym(to) && n < 40; m = ymAdd(m,1), n++){
+    const dim = daysInMonth(m), a = m===ym(from) ? +from.slice(8) : 1, b = m===ym(to) ? +to.slice(8) : dim;
+    const span = b - a + 1, frac = span / dim; let v = null;
+    const w = workedDates(st, m);
+    if(w){ let k = 0; w.set.forEach(d => { if(d>=a && d<=b) k++; }); v = k + w.extra*frac; real.add(m); }
+    else { const c = calc(m, st);
+      if(c){ v = c.wd * frac; real.add(m); }
+      else { const p = (st.past||{})[m]; if(p!=='' && p!=null && !isNaN(+p)) v = +p * frac; } }
+    if(v==null){ missing = true; continue; }
+    count += v; cov += span;
+  }
+  count += S.leaves.filter(l => l.sid===st.id && l.date>=from && l.date<=to && real.has(ym(l.date))).reduce((t,l) => t + (+l.days||0), 0);
+  return {count, cov, missing};
 }
+/* 付与日数の判定：付与日の直前の期間を日付で区切って、実際の勤務日数（＋有給を取った日数）で決める
+   ・初回：採用日〜付与日の前日（6か月）の日数×2
+   ・2回目以降：付与日の前日までの1年間の日数。1年分そろわなければ直近6か月×2、それもなければある期間から推定 */
 function judge(st, d, k){
-  const last = ym(addDays(d,-1));
-  let annual = null, src = '';
+  const to = addDays(d,-1); let annual = null, src = '';
   if(k===0){
-    const r = sumMonths(st, ym(st.hire), last);
-    if(r.have===r.n && r.n){ annual = r.sum*2; src = '実績（6か月×2）'; }
-    else if(r.have){ annual = Math.round(r.sum*12/r.have); src = `実績（${r.have}か月分から推定）`; }
+    const r = countRange(st, st.hire, to);
+    if(!r.missing && r.cov){ annual = Math.round(r.count*2); src = '実績（6か月×2）'; }
+    else if(r.cov){ annual = Math.round(r.count*365/r.cov); src = `実績（${r.cov}日分から推定）`; }
   } else {
-    const y = sumMonths(st, ym(addMonths(d,-12)), last);
-    const h = sumMonths(st, ym(addMonths(d,-6)), last);
-    if(y.have===y.n){ annual = y.sum; src = '実績（1年）'; }
-    else if(h.have===h.n){ annual = h.sum*2; src = '実績（直近6か月×2）'; }
-    else if(y.have){ annual = Math.round(y.sum*12/y.have); src = `実績（${y.have}か月分から推定）`; }
+    const y = countRange(st, addMonths(d,-12), to);
+    if(!y.missing){ annual = Math.round(y.count); src = '実績（1年）'; }
+    else { const h = countRange(st, addMonths(d,-6), to);
+      if(!h.missing){ annual = Math.round(h.count*2); src = '実績（直近6か月×2）'; }
+      else if(y.cov){ annual = Math.round(y.count*365/y.cov); src = `実績（${y.cov}日分から推定）`; } }
   }
   if(annual==null) return {ok:false};
   return {ok:true, annual, cat:catFromAnnual(annual), src};
@@ -1079,9 +1095,9 @@ function vSettings(){
     <div class="small muted" style="margin-top:8px">最終保存：${st.lastSync ? new Date(st.lastSync).toLocaleString('ja-JP') : 'まだありません'}</div>
     <div class="note">設定すると、入力するたびに数秒後、自動でシートに保存されます。設定方法は手順書を見てください。</div>
   </div>
-  <div class="panel"><h2>エクセルの給料明細から取り込む</h2>
-    <div class="row"><button class="pri" id="xIn">明細のエクセルを選ぶ（複数可）</button><input type="file" id="xFile" accept=".xlsx" multiple style="display:none"></div>
-    <div class="note">これまで使っていた「給料明細作成」のエクセルを読み込むと、講師の登録、月ごとの日数・時間・手当・所得税、コマ単価と交通費の履歴、手当の単価がまとめて入ります。何か月分でも一度に選べます。取り込んだ後、各講師の採用日（雇入れ日）を入れてください。</div>
+  <div class="panel"><h2>エクセルから取り込む（給料明細・講師担当表）</h2>
+    <div class="row"><button class="pri" id="xIn">明細・担当表のエクセルを選ぶ（複数可）</button><input type="file" id="xFile" accept=".xlsx" multiple style="display:none"></div>
+    <div class="note">これまで使っていた「給料明細作成」のエクセルを読み込むと、講師の登録、月ごとの日数・時間・手当・所得税、コマ単価と交通費の履歴、手当の単価がまとめて入ります。何か月分でも一度に選べます。取り込んだ後、各講師の採用日（雇入れ日）を入れてください。<br>講師担当表を選ぶと、出勤した日付だけを読み込みます（有給の付与日数を日付単位で数えるため。給与の金額や入力済みのデータは変わりません）。明細と担当表は別々に選んでください。</div>
   </div>
   ${(() => { const sn = getSnapshot(); return sn ? `<div class="panel" style="border-color:rgba(255,181,71,.4)"><h2>読み込み前に戻す</h2>
     <div class="row"><button id="uUndo">${esc(new Date(sn.at).toLocaleString('ja-JP'))} の「${esc(sn.reason)}」の直前に戻す</button><span class="small muted">その時点のデータ：講師${sn.data.staff.length}人、有給の記録${(sn.data.leaves||[]).length}件</span></div>
@@ -1127,7 +1143,17 @@ bind.settings = () => {
   };
   $('#bFile').onchange = async e => {
     const f = e.target.files[0]; if(!f) return;
-    try{ const d = JSON.parse(await f.text()); if(!d || !Array.isArray(d.staff) || typeof d.months!=='object') throw 0;
+    try{ const d = JSON.parse(await f.text());
+      if(d && d.kind==='yukyu-att' && typeof d.att==='object'){  /* 出勤日だけのファイル：置き換えずに足す */
+        const ids = new Set(S.staff.map(x => x.id)); let n = 0, skip = 0; const ms = Object.keys(d.att).sort();
+        ms.forEach(m => Object.keys(d.att[m]).forEach(id => ids.has(id) ? n++ : skip++));
+        if(!n){ toast('このデータに合う講師がいません'); return; }
+        if(!confirm(`出勤日のデータ（${jym(ms[0])}〜${jym(ms[ms.length-1])}、${n}件）を追加します。\n\n今のデータは置き換わりません。採用日などの入力はそのまま残ります。有給の付与日数の判定に使います。\nよろしいですか？`)) return;
+        snapshot('出勤日データの追加'); S.att = S.att || {};
+        ms.forEach(m => Object.keys(d.att[m]).forEach(id => { if(ids.has(id)){ (S.att[m] = S.att[m] || {})[id] = d.att[m][id]; } }));
+        persist(); render(); toast(`出勤日を${n}件追加しました`); return;
+      }
+      if(!d || !Array.isArray(d.staff) || typeof d.months!=='object') throw 0;
       if(!confirm(`講師${d.staff.length}人分のデータを読み込みます。\n\n今アプリに入っているデータ（${nowSummary()}）は、すべてこのファイルの内容に置き換わります。読み込んだ後に入力した採用日なども消えます。\n\n読み込む直前の状態は控えておくので、「読み込み前に戻す」で元に戻せます。\nよろしいですか？`)) return;
       snapshot('バックアップの読み込み');
       const keep = S.settings; S = Object.assign(EMPTY(), d); S.settings = Object.assign({}, d.settings||{}, {gasUrl:keep.gasUrl, gasKey:keep.gasKey, lastSync:keep.lastSync});
@@ -1231,6 +1257,29 @@ function parseSlips(sheet){
   }
   return out;
 }
+function parseTanto(sheet){
+  const C = sheet.cells, val = a => C[a] ? C[a].v : null;
+  const col = n => { let s = ''; n++; while(n > 0){ const r = (n-1) % 26; s = String.fromCharCode(65+r) + s; n = Math.floor((n-1)/26); } return s; };
+  let year = null, month = null;
+  for(const a in C){ const v = C[a].v; if(typeof v !== 'string') continue; const t = z2h(v);
+    let mm = t.match(/令和\s*(\d+)\s*年/); if(mm && !year) year = 2018 + +mm[1];
+    mm = t.match(/(\d+)\s*月度/); if(mm && !month) month = +mm[1]; }
+  if(!year || !month) return null;
+  let hr = null; const dayCol = {};
+  for(let r=1; r<=15 && !hr; r++){ const cols = []; for(let c=0; c<45; c++){ const v = val(col(c)+r); if(typeof v==='number' && v>=1 && v<=31 && Number.isInteger(v)) cols.push([c,v]); }
+    if(cols.some(x => x[1]===1) && cols.some(x => x[1]===2) && cols.some(x => x[1]===3)){ hr = r; cols.forEach(([c,v]) => dayCol[v] = c); } }
+  if(!hr) return null;
+  const m = `${year}-${pad(month)}`, dim = daysInMonth(m), rows = [];
+  for(let r = hr+1; r <= hr+80; r++){
+    const nm = val('A'+r); if(typeof nm !== 'string' || !nm.trim() || normName(nm).includes('合計')) continue;
+    const dates = [];
+    for(const d in dayCol){ if(+d > dim) continue; const v = val(col(dayCol[d])+r);
+      if(typeof v==='number' && v>0) dates.push(+d);
+      else if(typeof v==='string'){ const t = z2h(v).trim(); if(/^[○〇◯]$/.test(t) || /\d\s*(h|時間)$/i.test(t)) dates.push(+d); } }
+    rows.push({name:nm.trim(), dates:dates.sort((a,b) => a-b)});
+  }
+  return {m, rows, sheet:sheet.name};
+}
 function importPlan(items){
   const map = new Map(), conflicts = [];
   for(const it of items){ const key = normName(it.name)+'|'+it.m; const p = map.get(key);
@@ -1290,8 +1339,11 @@ function applyImport(plan){
 }
 async function importExcel(files){
   const items = []; const errs = [];
-  for(const f of files){ try{ const sheets = await readXlsx(f); for(const sh of sheets) items.push(...parseSlips(sh)); }catch(e){ errs.push(`${f.name}：${e.message}`); } }
-  if(!items.length){ toast('明細が見つかりませんでした'); openResult('読み込めませんでした', ['給料明細のシート（A5に名前、A3に「令和○年○月分」）が見つかりませんでした。', ...errs]); return; }
+  const tanto = [];
+  for(const f of files){ try{ const sheets = await readXlsx(f); for(const sh of sheets){ const t = parseTanto(sh); if(t) tanto.push(t); else items.push(...parseSlips(sh)); } }catch(e){ errs.push(`${f.name}：${e.message}`); } }
+  if(tanto.length && !items.length) return importTanto(tanto, errs);
+  if(tanto.length) errs.push(`担当表 ${tanto.length}か月分は、明細とは別に選んで読み込んでください。`);
+  if(!items.length){ toast('明細が見つかりませんでした'); openResult('読み込めませんでした', ['給料明細のシート（A5に名前、A3に「令和○年○月分」）か、講師担当表が見つかりませんでした。', ...errs]); return; }
   const plan = importPlan(items);
   const msg = `${plan.list.length}件の明細（${plan.months.length}か月分：${jym(plan.months[0])}〜${jym(plan.months[plan.months.length-1])}）を読み込みます。\n` +
     (plan.newNames.length ? `\n新しく登録する講師（${plan.newNames.length}人）：${plan.newNames.join('、')}\n` : '') +
@@ -1305,6 +1357,30 @@ async function importExcel(files){
     ...(plan.newNames.length ? [`新しく登録した講師には、「ホーム」の講師の行から採用日（雇入れ日）を入れてください。`] : []),
     ...(diffs.length ? ['エクセルと総支給額が合わなかった明細：', ...diffs] : []),
     ...(plan.conflicts.length ? ['同じ人・同じ月の明細が複数ありました：', ...plan.conflicts] : []),
+    ...errs]);
+}
+function importTanto(list, errs){
+  const act = S.staff;
+  const hit = {}, unmatched = new Set(), amb = new Set(); let n = 0;
+  for(const t of list){
+    for(const r of t.rows){
+      const key = normName(r.name); const c = act.filter(st => normName(st.name).startsWith(key));
+      if(!r.dates.length) continue;  /* まだ空の行（これからの月など）は読み込まない */
+      if(c.length===1){ (hit[t.m] = hit[t.m] || {})[c[0].id] = r.dates; n++; }
+      else if(c.length>1) amb.add(r.name.replace(/[\s　]/g,'')); else if(r.dates.length) unmatched.add(r.name.replace(/[\s　]/g,''));
+    }
+  }
+  const ms = Object.keys(hit).sort();
+  if(!ms.length){ openResult('読み込めませんでした', ['担当表の名前と、登録されている講師が一致しませんでした。', ...errs]); return; }
+  if(!confirm(`講師担当表 ${ms.length}か月分（${jym(ms[0])}〜${jym(ms[ms.length-1])}）から、出勤した日付を読み込みます。\n\n有給の付与日数を日付単位で数えるためだけに使います。給与の金額や、入力済みの採用日などは変わりません。\nよろしいですか？`)) return;
+  snapshot('担当表の取り込み');
+  S.att = S.att || {};
+  for(const m of ms){ S.att[m] = Object.assign(S.att[m] || {}, hit[m]); }
+  persist(); render();
+  openResult('担当表を読み込みました', [
+    `${ms.length}か月分・${n}人分の出勤日を取り込みました。講師の画面の「付与の記録」が、付与日に合わせて日付単位で計算し直されています。`,
+    ...(unmatched.size ? [`登録されていないため読み込まなかった名前：${[...unmatched].join('、')}（退職した講師など）`] : []),
+    ...(amb.size ? [`同じ名字の講師が複数いて区別できなかった名前：${[...amb].join('、')}`] : []),
     ...errs]);
 }
 function openResult(title, lines){
