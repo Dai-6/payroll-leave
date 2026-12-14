@@ -255,6 +255,8 @@ function judge(st, d, k){
   const ws = k===0 ? st.hire : addMonths(d,-12); const we = addDays(d,-1);
   let sum = 0, miss = 0, n = 0;
   for(let m = ym(ws); m <= ym(we) && n < 40; m = ymAdd(m,1)){ n++; const c = calc(m, st); if(!c) miss++; else sum += c.wd; }
+  /* 有給を取った日も「働く予定だった日」なので、年間の日数に含める */
+  if(!miss) sum += S.leaves.filter(l => l.sid===st.id && ym(l.date) >= ym(ws) && ym(l.date) <= ym(we)).reduce((t,l) => t + (+l.days||0), 0);
   if(miss || !n) return {ok:false};
   const annual = Math.round(sum * 365 / daysBetween(ws, d));
   return {ok:true, annual, cat:catFromAnnual(annual)};
@@ -533,7 +535,7 @@ function openStaff(sid){
         <label class="f">退職日（在籍中は空欄）<input id="fRetire" type="date" value="${esc(st.retire)}"></label>
         <label class="f"><span id="fCatLabel"></span><select id="fCat">${[5,4,3,2,1].map(c => `<option value="${c}" ${String(st.cat)===String(c)?'selected':''}>${c===5?'週5日以上（年217日以上）':`${CAT_LABEL[c]}（年${{4:'169〜216',3:'121〜168',2:'73〜120',1:'48〜72'}[c]}日）`}</option>`).join('')}</select></label>
       </div>
-      <label style="display:flex;gap:8px;align-items:center;margin-top:10px;font-size:13px"><input type="checkbox" id="fAuto" ${st.auto?'checked':''}> 付与日数を、実際に勤務した日数から判定する（シフト制の人はオン。初回は入社から6か月、2回目以降は付与日までの1年間の勤務日数で判定します）</label>
+      <label style="display:flex;gap:8px;align-items:center;margin-top:10px;font-size:13px"><input type="checkbox" id="fAuto" ${st.auto?'checked':''}> 付与日数を、実際に勤務した日数から判定する（シフト制の人はオン。初回は入社から6か月、2回目以降は付与日までの1年間の勤務日数＋有給を取った日数で判定します）</label>
       <div class="grid2" style="margin-top:12px">
         <div><div class="small muted" style="margin-bottom:4px">コマ単価・交通費の履歴（昇給したら行を追加）</div>
           <table><thead><tr><th>適用開始月</th><th>コマ単価（円）</th><th>交通費／日（円）</th><th></th></tr></thead><tbody>
