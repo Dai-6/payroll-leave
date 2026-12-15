@@ -762,7 +762,7 @@ const LAYERS = [
   {k:'h2', label:'イベント・販促', unit:'時間'},
   {k:'tr', label:'交通費',        unit:'円'},
 ];
-let dayMonth = ymAdd(ym(todayStr()), -1), layer = 'k';
+let dayMonth = ym(todayStr()), layer = 'k';
 function dayCell(m, sid, d){ return ((S.days[m]||{})[sid]||{})[d]; }
 function vDays(){
   const m = dayMonth, nd = daysInMonth(m), L = LAYERS.find(x => x.k===layer);
@@ -839,7 +839,9 @@ bind.days = () => {
 };
 
 /* --- 月別入力 --- */
-let curMonth = ymAdd(ym(todayStr()), -1);
+/* 月別入力・給与明細の最初の月：前月分の支給日の前日までは前月、支給日からは今月 */
+function payWorkMonth(t){ t = t || todayStr(); const prev = ymAdd(ym(t), -1); return t < payDate(prev) ? prev : ym(t); }
+let curMonth = payWorkMonth();
 const yenOrBlank = v => v ? yen(v) : '';
 function maxKoma(m){
   const R = allowRates(m); let k = 3;
@@ -961,7 +963,7 @@ function vBudget(){
 }
 
 /* --- 給与明細 --- */
-let slipMonth = ymAdd(ym(todayStr()), -1), slipSel = null, slipPrev = null;
+let slipMonth = payWorkMonth(), slipSel = null, slipPrev = null;
 function wareki(m){ const [y,mo] = m.split('-').map(Number); return y>=2019 ? `令和${y-2018}年${mo}月分` : `${y}年${mo}月分`; }
 function slipHTML(st, m){
   const c = calc(m, st); if(!c) return '';
@@ -1189,7 +1191,7 @@ bind.tax = () => {
 };
 
 /* --- 年間合計 --- */
-let annYear = String(+todayStr().slice(0,4) - (todayStr().slice(5,7)==='01' ? 1 : 0));
+let annYear = todayStr().slice(0,4);
 function annualData(y){
   return S.staff.map(st => {
     let pay=0, tr=0, tax=0, n=0; const by = [];
