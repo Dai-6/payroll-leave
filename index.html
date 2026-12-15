@@ -664,6 +664,7 @@ function openStaff(sid){
   let pastOpen = false;
   const drawPast = () => {
     const area = $('#pastArea'); if(!area) return;
+    area.innerHTML = ''; return; /* 入力済みのため画面からは外す（データは付与日数の計算に使い続ける） */
     const hire = okDate($('#fHire') ? $('#fHire').value : st.hire) ? ($('#fHire') ? $('#fHire').value : st.hire) : st.hire;
     const fd = firstDataMonth();
     if(!hire || !fd || ym(hire) >= fd){ area.innerHTML = ''; return; }
