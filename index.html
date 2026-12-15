@@ -197,7 +197,7 @@ th.grp em{display:block;font-style:normal;font-size:11px;color:var(--sub);font-w
     <button class="nav" data-view="settings"><span class="ic">⚙</span>設定・バックアップ</button>
     <div class="aside-foot">
       <div class="sync" style="margin-bottom:6px"><span class="dot" id="fileDot"></span><span id="fileText">ファイル保存：未設定</span></div>
-      <div class="sync"><span class="dot" id="syncDot"></span><span id="syncText">シート連携：未設定</span></div>
+      <div class="sync" style="display:none"><span class="dot" id="syncDot"></span><span id="syncText">シート連携：未設定</span></div>
     </div>
   </aside>
   <main id="main"></main>
@@ -588,7 +588,7 @@ function vHome(){
       <td><span class="tag ${L.five.cls}">${L.five.text}</span></td>
     </tr>`).join('');
   return `
-  <div class="row"><div><h1>ホーム</h1><p class="lead">${jdw(t)} 現在の状況です。講師の行をクリックすると、採用日・単価・有給の詳細を編集できます。</p></div><div class="spacer"></div><div class="row" style="flex-wrap:nowrap;gap:8px"><button id="sortBtn">${sortMode ? '並び替えを終わる' : '並び替え'}</button><button id="goImport">エクセルから取り込む</button><button class="pri" id="addStaff">＋ 講師を追加</button></div></div>
+  <div class="row"><div><h1>ホーム</h1><p class="lead">${jdw(t)} 現在の状況です。講師の行をクリックすると、採用日・単価・有給の詳細を編集できます。</p></div><div class="spacer"></div><div class="row" style="flex-wrap:nowrap;gap:8px"><button id="sortBtn">${sortMode ? '並び替えを終わる' : '並び替え'}</button><button class="pri" id="addStaff">＋ 講師を追加</button></div></div>
   <div class="cards">
     <div class="card"><div class="k">在籍講師</div><div class="v">${list.length}<span class="small muted"> 人</span></div><div class="s">退職者を除く</div></div>
     <div class="card ${fiveNg?'w':''}"><div class="k">年5日 未達成</div><div class="v" style="color:${fiveNg?'var(--warn)':'inherit'}">${fiveNg}<span class="small muted"> 人</span></div><div class="s">年10日以上付与の対象者</div></div>
@@ -610,7 +610,6 @@ bind.home = () => {
     persist(); render();
   });
   $('#addStaff').onclick = () => openStaff(null);
-  $('#goImport').onclick = () => go('settings');
   document.querySelectorAll('tr.click, a.rlink').forEach(r => r.onclick = e => { e.preventDefault(); openStaff(r.dataset.sid); });
 };
 
@@ -649,7 +648,7 @@ function openStaff(sid){
     const lrows = L.uses.slice().reverse().map(u => `<tr><td>${jdw(u.l.date)}</td><td class="n">${u.l.days}日</td><td class="small muted">${u.alloc.map(a => `${jd(a.date)}付与分から${a.x}日`).join('、') || '—'}</td><td>${u.over ? (u.l.date < (S.settings.startDate||'') ? `<span class="tag" title="利用開始日より前の記録なので警告しません">${u.over}日不足（開始前）</span>` : `<span class="tag bad">${u.over}日不足</span>`) : ''}</td><td class="small">${esc(u.l.memo||'')}</td></tr>`).join('');
     const per = L.periods.map(p => `<span class="tag ${p.taken>=5?'ok':(p.current?'warn':'bad')}">${jd(p.start)}〜${jd(p.last)}：${fmtDays(p.taken)}日</span>`).join(' ');
     area.innerHTML = `
-      <div class="panel" style="margin-top:18px"><h2>付与の記録</h2>
+      <div class="panel" style="margin-top:18px"><h2 style="display:flex;align-items:baseline;gap:12px;flex-wrap:wrap">付与の記録<span class="small muted" style="font-weight:400">付与日数は、実際の勤務日数（＋有給を取った日数）から自動で決まります。</span></h2>
         <table><thead><tr><th>付与日（基準日）</th><th class="n">勤続</th><th>区分</th><th class="n">自動</th><th>日数を上書き</th><th>付与しない</th><th>開始前に使った日数</th><th class="n">使用</th><th class="n">残り</th><th>失効日</th></tr></thead><tbody>${grows}</tbody></table>
         <div class="note">出勤率が8割未満で付与しない年は「付与しない」にチェック、自動の日数と違う日数を付与した年は「日数を上書き」に入力してください。「開始前に使った日数」には、アプリを使い始める前（利用開始日 ${jd(S.settings.startDate||todayStr())} より前）にその付与分から取った日数を入れます（取得日を1日ずつ登録しなくても、残日数が合います）。変更したら「保存」を押してください。</div>
       </div>
@@ -701,7 +700,6 @@ function openStaff(sid){
         <label class="f">名前<input id="fName" value="${esc(st.name)}" placeholder="山田 花子"></label>
         <label class="f">雇入れ日<input id="fHire" type="date" value="${esc(st.hire)}"></label>
         <label class="f">退職日（在籍中は空欄）<input id="fRetire" type="date" value="${esc(st.retire)}"></label>
-        <div class="small muted" style="align-self:end;padding-bottom:6px">有給の付与日数は、実際の勤務日数（＋有給を取った日数）から自動で決まります。</div>
       </div>
       <div class="grid2" style="margin-top:12px">
         <div><div class="small muted" style="margin-bottom:4px">コマ単価・交通費の履歴（昇給したら行を追加）</div>
@@ -1018,21 +1016,68 @@ function vSlip(){
     <td><input type="checkbox" class="sc" data-sid="${st.id}" ${slipSel.ids.has(st.id)?'checked':''}></td><td><b>${esc(st.name)}</b></td><td class="n">${yen(c.gross)}</td><td class="n">${yen(c.tax)}</td><td class="n" style="color:var(--acc)">${yen(c.net)}</td></tr>`; }).join('');
   const prev = slipPrev ? slipHTML(S.staff.find(s => s.id===slipPrev), slipMonth) : '';
   return `
-  <h1>給与明細</h1><p class="lead">「明細を出力」を押すと印刷画面が開きます。送信先で「PDFに保存」を選ぶとPDFになります（1人1ページ）。</p>
+  <h1>給与明細</h1><p class="lead">「PDFで保存」を押すと、1人ずつ「〇〇先生（〇年〇月分）.pdf」の名前でダウンロードフォルダに保存されます。紙に印刷するときは「印刷画面で出力」を使ってください。</p>
   <div class="row" style="margin-bottom:14px">
     <button id="sPrevM">◀</button><input type="month" id="sMon" value="${slipMonth}"><button id="sNextM">▶</button>
     <span class="tag acc">${jym(slipMonth)}勤務分（支払日 ${jdw(payDate(slipMonth))}）</span><div class="spacer"></div>
-    <button id="sOne">表示中の人だけ出力</button><button class="pri" id="sAll">チェックした人の明細を出力</button>
+    <button class="sm" id="sPrint">印刷画面で出力</button><button id="sOne">表示中の人をPDFで保存</button><button class="pri" id="sAll">チェックした人をPDFで保存</button>
   </div>
   ${list.length ? `<div class="slipgrid">
     <div class="panel"><table><thead><tr><th><input type="checkbox" id="sChkAll" ${slipSel.ids.size===list.length?'checked':''}></th><th>講師</th><th class="n">総支給</th><th class="n">所得税</th><th class="n">差引支給</th></tr></thead><tbody>${rows}</tbody></table></div>
     <div class="slipwrap">${prev}</div></div>` : '<div class="panel"><div class="empty">この月の給与データがありません。「月別入力」で入力してください。</div></div>'}`;
 }
+/* ===== 明細をPDFファイルで保存（印刷画面を通さない） ===== */
+function slipFileName(st, m){ const sur = st.name.trim().split(/[\s\u3000]+/)[0]; const [y, mo] = m.split('-'); return `${sur}先生（${y}年${+mo}月分）`; }
+function slipCSS(){ let t = ''; for(const sh of document.styleSheets){ let rs; try{ rs = sh.cssRules; }catch(e){ continue; } for(const r of rs){ if(r.selectorText && /\.slip/.test(r.selectorText)) t += r.cssText + '\n'; } } return t; }
+function renderSlipCanvas(st, m, scale){
+  return new Promise((ok, ng) => {
+    const W = 794, H = 1123, PAD = 53; // A4（96dpi）、余白14mm
+    const css = slipCSS().replace(/'Noto Sans JP'/g, "'Noto Sans JP','Yu Gothic UI','Yu Gothic','Meiryo','Hiragino Sans'").replace(/'Inter'/g, "'Inter','Segoe UI'");
+    const box = document.createElement('div'); box.style.cssText = 'position:fixed;left:-10000px;top:0;width:' + W + 'px;background:#fff'; box.innerHTML = '<div style="padding:' + PAD + 'px">' + slipHTML(st, m) + '</div>'; document.body.appendChild(box);
+    const h = Math.max(H, box.scrollHeight); const html = new XMLSerializer().serializeToString(box.firstChild); box.remove();
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${h}"><foreignObject width="100%" height="100%"><div xmlns="http://www.w3.org/1999/xhtml" style="width:${W}px;background:#fff"><style>${css.replace(/<\//g,'<\\/')}</style>${html}</div></foreignObject></svg>`;
+    const img = new Image();
+    img.onload = () => { try{ const c = document.createElement('canvas'); c.width = W*scale; c.height = H*scale; const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); const f = Math.min(1, H/h); g.drawImage(img, 0, 0, W*scale*f, h*scale*f); ok(c); }catch(e){ ng(e); } };
+    img.onerror = () => ng(new Error('明細を画像にできませんでした'));
+    img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+  });
+}
+function jpegToPdf(dataUrl, pw, ph){
+  const bin = atob(dataUrl.split(',')[1]); const img = new Uint8Array(bin.length); for(let i=0;i<bin.length;i++) img[i] = bin.charCodeAt(i);
+  const enc = t => new TextEncoder().encode(t); const parts = []; const offs = []; let len = 0;
+  const add = b => { parts.push(b); len += b.length; };
+  add(enc('%PDF-1.4\n%\xE2\xE3\n'));
+  const W = 595.28, H = 841.89; const content = `q ${W} 0 0 ${H} 0 0 cm /Im0 Do Q`;
+  const obj = (n, body) => { offs[n] = len; add(enc(`${n} 0 obj\n`)); for(const b of [].concat(body)) add(typeof b === 'string' ? enc(b) : b); add(enc('\nendobj\n')); };
+  obj(1, '<< /Type /Catalog /Pages 2 0 R >>');
+  obj(2, '<< /Type /Pages /Kids [3 0 R] /Count 1 >>');
+  obj(3, `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${W} ${H}] /Resources << /XObject << /Im0 4 0 R >> >> /Contents 5 0 R >>`);
+  obj(4, [`<< /Type /XObject /Subtype /Image /Width ${pw} /Height ${ph} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${img.length} >>\nstream\n`, img, '\nendstream']);
+  obj(5, `<< /Length ${content.length} >>\nstream\n${content}\nendstream`);
+  const xref = len; let x = 'xref\n0 6\n0000000000 65535 f \n'; for(let n=1;n<=5;n++) x += String(offs[n]).padStart(10,'0') + ' 00000 n \n';
+  add(enc(x + `trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`));
+  return new Blob(parts, {type:'application/pdf'});
+}
+async function saveSlipPdfs(ids){
+  if(!ids.length){ toast('保存する人を選んでください'); return; }
+  clearMemo(); let n = 0;
+  for(const id of ids){
+    const st = S.staff.find(s => s.id===id);
+    try{
+      const c = await renderSlipCanvas(st, slipMonth, 3);
+      const blob = jpegToPdf(c.toDataURL('image/jpeg', 0.95), c.width, c.height);
+      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = slipFileName(st, slipMonth) + '.pdf'; document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 4000); n++;
+      if(ids.length > 1) await new Promise(r => setTimeout(r, 350));
+    }catch(e){ toast('PDFにできませんでした。「印刷画面で出力」を使ってください'); return; }
+  }
+  toast(n===1 ? 'PDFを保存しました（ダウンロード）' : `${n}人分のPDFを保存しました（ダウンロード）`);
+}
 function printSlips(ids){
   if(!ids.length){ toast('出力する人を選んでください'); return; }
   clearMemo();
   $('#print').innerHTML = ids.map(id => slipHTML(S.staff.find(s => s.id===id), slipMonth)).join('');
-  const old = document.title; document.title = `給料明細_${slipMonth}${ids.length===1 ? '_'+S.staff.find(s=>s.id===ids[0]).name.replace(/\s/g,'') : ''}`;
+  const old = document.title; document.title = ids.length===1 ? slipFileName(S.staff.find(s=>s.id===ids[0]), slipMonth) : `給料明細（${slipMonth.split('-')[0]}年${+slipMonth.split('-')[1]}月分）`;
   setTimeout(() => { window.print(); document.title = old; }, 50);
 }
 bind.slip = () => {
@@ -1042,8 +1087,10 @@ bind.slip = () => {
   document.querySelectorAll('tr.sp').forEach(r => r.onclick = e => { if(e.target.classList.contains('sc')) return; slipPrev = r.dataset.sid; render(); });
   document.querySelectorAll('.sc').forEach(c => c.onchange = () => { c.checked ? slipSel.ids.add(c.dataset.sid) : slipSel.ids.delete(c.dataset.sid); const all=$('#sChkAll'); if(all) all.checked = document.querySelectorAll('.sc:not(:checked)').length===0; });
   const all = $('#sChkAll'); if(all) all.onchange = () => { document.querySelectorAll('.sc').forEach(c => { c.checked = all.checked; all.checked ? slipSel.ids.add(c.dataset.sid) : slipSel.ids.delete(c.dataset.sid); }); };
-  $('#sAll').onclick = () => printSlips(S.staff.filter(s => slipSel && slipSel.ids.has(s.id) && calc(slipMonth, s)).map(s => s.id));
-  $('#sOne').onclick = () => printSlips(slipPrev ? [slipPrev] : []);
+  const checked = () => S.staff.filter(s => slipSel && slipSel.ids.has(s.id) && calc(slipMonth, s)).map(s => s.id);
+  $('#sAll').onclick = () => saveSlipPdfs(checked());
+  $('#sOne').onclick = () => saveSlipPdfs(slipPrev ? [slipPrev] : []);
+  $('#sPrint').onclick = () => printSlips(checked());
 };
 
 /* --- 有給取得 --- */
@@ -1061,7 +1108,7 @@ function vLeave(){
       <td class="n">${aw.ok ? yen2(aw.v) : '<span class="tag warn">データ不足</span>'}</td>
       <td class="n" style="color:var(--acc)">${aw.ok ? '¥'+yen(roundYen(aw.v*l.days)) : '—'}</td>
       <td>${u && u.over ? (l.date < (S.settings.startDate||'') ? `<span class="tag">開始前の記録</span>` : `<span class="tag bad">${u.over}日不足</span>`) : '<span class="tag ok">OK</span>'}</td>
-      <td class="small">${esc(l.memo||'')}</td><td><button class="sm danger ldel" data-id="${l.id}">削除</button></td></tr>`;
+      <td><input class="lmemo" data-id="${l.id}" value="${esc(l.memo||'')}" placeholder="メモなし" title="メモを書き換えられます（空にすると消えます）" style="width:100%;min-width:140px;font-size:12px;padding:4px 8px"></td><td><button class="sm danger ldel" data-id="${l.id}">削除</button></td></tr>`;
   }).join('');
   const years = [...new Set([t.slice(0,4), ...S.leaves.map(l => l.date.slice(0,4))])].sort().reverse();
   return `
@@ -1102,6 +1149,7 @@ bind.leave = () => {
   };
   $('#lYear').onchange = e => { leaveYear = e.target.value; render(); };
   $('#lFil').onchange = e => { leaveFilter = e.target.value; render(); };
+  document.querySelectorAll('.lmemo').forEach(i => { i.onkeydown = e => { if(e.key==='Enter') i.blur(); }; i.onchange = () => { const l = S.leaves.find(x => x.id===i.dataset.id); if(!l) return; l.memo = i.value.trim(); persist(); toast(l.memo ? 'メモを変えました' : 'メモを消しました'); }; });
   document.querySelectorAll('.ldel').forEach(b => b.onclick = () => { if(!confirm('この取得記録を削除しますか？')) return; S.leaves = S.leaves.filter(l => l.id!==b.dataset.id); persist(); render(); toast('削除しました'); });
 };
 
@@ -1179,7 +1227,6 @@ function vSettings(){
   <div class="panel"><h2>基本</h2>
     <div class="grid2"><label class="f">教室名（左上と給与明細に表示）<input id="sOffice" value="${esc(st.office)}" placeholder="〇〇教室"></label>
     <label class="f">利用開始日（これより前に終わった期間は「年5日未達」の警告を出しません）<input id="sStart" type="date" value="${esc(st.startDate)}"></label></div>
-    <div class="note">使い始める前に取った有給も、今の付与期間の分は「有給取得」に登録しておくと、残日数と年5日の判定が正しくなります。</div>
   </div>
   <div class="panel"><h2>手当の単価（全員共通）</h2>
     <table><thead><tr><th>適用開始月</th><th>1コマ担当</th><th>2コマ担当</th><th>3コマ担当</th><th>4コマ担当</th><th>5コマ担当</th><th>事務給・その他業務（時給）</th><th></th></tr></thead><tbody>
@@ -1190,35 +1237,15 @@ function vSettings(){
   </div>
   <div class="panel"><h2>給与明細の文面</h2>
     <div class="grid2"><label class="f">タイトル<input id="slT" value="${esc(st.slipTitle)}"></label><label class="f">メッセージ（改行できます）<textarea id="slM" rows="3">${esc(st.slipMsg)}</textarea></label></div>
-    <div class="row" style="margin-top:12px;align-items:flex-start">
-      <div><div class="small muted" style="margin-bottom:4px">ロゴ（明細の一番下に表示）</div>
-        <div class="row"><button id="lgPick">${st.slipLogo ? 'ロゴを変更' : 'ロゴ画像を選ぶ'}</button>${st.slipLogo ? '<button class="sm danger" id="lgDel">ロゴを外す</button>' : ''}<input type="file" id="lgFile" accept="image/png,image/jpeg,image/svg+xml,image/webp" style="display:none"></div></div>
-      ${st.slipLogo ? `<div><div class="small muted" style="margin-bottom:4px">大きさ</div><select id="lgSize">${[['s','小（高さ10mm）'],['m','中（高さ14mm）'],['l','大（高さ18mm）']].map(([v,t]) => `<option value="${v}" ${(st.slipLogoSize||'m')===v?'selected':''}>${t}</option>`).join('')}</select></div>
-      <div style="background:#fff;border-radius:8px;padding:8px 14px"><img src="${st.slipLogo}" alt="ロゴ" style="height:40px;max-width:180px;object-fit:contain;display:block"></div>` : ''}
-    </div>
-    <div class="small muted" style="margin-top:4px">画像はこのパソコンのブラウザにだけ保存されます（GitHubには上がりません）。背景が透明なPNGがきれいに出ます。</div>
     <label style="display:flex;gap:8px;align-items:center;margin-top:10px;font-size:13px"><input type="checkbox" id="slL" ${st.slipShowLeave?'checked':''}> 明細に有給休暇の残日数を表示する</label>
     <label style="display:flex;gap:8px;align-items:center;margin-top:6px;font-size:13px"><input type="checkbox" id="slY" ${st.slipShowYk?'checked':''}> 有給休暇手当を「⑥」として分けて表示する（オフのときは⑤その他手当に含めて表示）</label>
     <div class="small muted" style="margin-top:6px">明細の一番下には、上の「教室名」が入ります（例：明光義塾 北巽教室）。</div>
   </div>
-  <div class="panel" style="border-color:rgba(59,227,255,.35)"><h2>パソコンのファイルに自動保存（おすすめ）</h2>
+  <div class="panel" style="border-color:rgba(59,227,255,.35)"><h2>パソコンのファイルに自動保存</h2>
     ${!FS_OK ? '<div class="note" style="color:var(--warn)">このブラウザでは使えません。パソコンのChromeかEdgeで開いてください。</div>' : `
     <div class="row">${fileH ? `<span class="tag ${fileOK ? 'ok' : 'warn'}">${esc(fileH.name)}：${fileOK ? '自動保存中' : '許可が必要'}</span>${fileOK ? '' : '<button class="pri" id="fsResume">許可して再開</button>'}<button id="fsOpen">別のファイルを開く</button><button class="sm danger" id="fsStop">自動保存をやめる</button>`
       : `<button class="pri" id="fsCreate">保存先のファイルを作る</button><button id="fsOpen">保存しておいたファイルを開く</button>`}</div>
     <div class="note">入力するたびに、選んだファイル（例：ドキュメントの「給与データ.json」）に自動で書き込みます。ブラウザの履歴やCookieを消しても、ファイルはパソコンに残ります。消したあとは「保存しておいたファイルを開く」で、そのファイルを選べば元どおりになります。アプリを開くたびに1回「許可して再開」を押してください。</div>`}
-  </div>
-  <div class="panel"><h2>Googleスプレッドシート連携</h2>
-    <div class="grid2">
-      <label class="f">ウェブアプリのURL<input id="sUrl" value="${esc(st.gasUrl)}" placeholder="https://script.google.com/macros/s/.../exec"></label>
-      <label class="f">合言葉（Apps Scriptに書いたものと同じ）<input id="sKey" type="password" value="${esc(st.gasKey)}"></label>
-    </div>
-    <div class="row" style="margin-top:12px"><button class="pri" id="sSaveConn">保存して接続テスト</button><button id="sPush">今すぐシートに保存</button><button id="sPull">シートから復元</button></div>
-    <div class="small muted" style="margin-top:8px">最終保存：${st.lastSync ? new Date(st.lastSync).toLocaleString('ja-JP') : 'まだありません'}</div>
-    <div class="note">設定すると、入力するたびに数秒後、自動でシートに保存されます。設定方法は手順書を見てください。</div>
-  </div>
-  <div class="panel"><h2>エクセルから取り込む（給料明細・講師担当表）</h2>
-    <div class="row"><button class="pri" id="xIn">明細・担当表のエクセルを選ぶ（複数可）</button><input type="file" id="xFile" accept=".xlsx" multiple style="display:none"></div>
-    <div class="note">これまで使っていた「給料明細作成」のエクセルを読み込むと、講師の登録、月ごとの日数・時間・手当・所得税、コマ単価と交通費の履歴、手当の単価がまとめて入ります。何か月分でも一度に選べます。取り込んだ後、各講師の採用日（雇入れ日）を入れてください。<br>講師担当表を選ぶと、出勤した日付だけを読み込みます（有給の付与日数を日付単位で数えるため。給与の金額や入力済みのデータは変わりません）。明細と担当表は別々に選んでください。</div>
   </div>
   ${(() => { const sn = getSnapshot(); return sn ? `<div class="panel" style="border-color:rgba(255,181,71,.4)"><h2>読み込み前に戻す</h2>
     <div class="row"><button id="uUndo">${esc(new Date(sn.at).toLocaleString('ja-JP'))} の「${esc(sn.reason)}」の直前に戻す</button><span class="small muted">その時点のデータ：講師${sn.data.staff.length}人、有給の記録${(sn.data.leaves||[]).length}件</span></div>
@@ -1239,38 +1266,13 @@ bind.settings = () => {
   $('#arSave').onclick = () => { readAr(); const f = S.settings.rates.map(r => r.from); if(new Set(f).size!==f.length){ $('#arErr').textContent = '同じ適用開始月の行が2つあります'; return; } S.settings.rates.sort((a,b) => a.from<b.from?-1:1); persist(); render(); toast('単価を保存しました'); };
   $('#slT').onchange = e => { S.settings.slipTitle = e.target.value; persist(); };
   $('#slY').onchange = e => { S.settings.slipShowYk = e.target.checked; persist(); };
-  $('#lgPick').onclick = () => $('#lgFile').click();
-  $('#lgFile').onchange = async e => {
-    const f = e.target.files[0]; e.target.value = ''; if(!f) return;
-    try{
-      let url = await new Promise((ok, ng) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = ng; r.readAsDataURL(f); });
-      if(!/svg/.test(f.type)){  /* 大きい画像は横600pxまでに縮めて保存（保存容量を節約） */
-        const img = await new Promise((ok, ng) => { const i = new Image(); i.onload = () => ok(i); i.onerror = ng; i.src = url; });
-        if(img.width > 600){ const cv = document.createElement('canvas'); cv.width = 600; cv.height = Math.round(img.height*600/img.width); cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height); url = cv.toDataURL('image/png'); }
-      }
-      if(url.length > 1500000){ toast('画像が大きすぎます。もう少し小さい画像を選んでください'); return; }
-      S.settings.slipLogo = url; persist(); render(); toast('ロゴを設定しました');
-    }catch(err){ toast('この画像は読み込めませんでした'); }
-  };
-  if($('#lgDel')) $('#lgDel').onclick = () => { if(!confirm('ロゴを外しますか？')) return; S.settings.slipLogo = ''; persist(); render(); };
-  if($('#lgSize')) $('#lgSize').onchange = e => { S.settings.slipLogoSize = e.target.value; persist(); toast('保存しました'); };
   $('#slL').onchange = e => { S.settings.slipShowLeave = e.target.checked; persist(); };
   $('#slM').onchange = e => { S.settings.slipMsg = e.target.value; persist(); };
   $('#sStart').onchange = e => { S.settings.startDate = e.target.value; persist(); toast('保存しました'); };
-  $('#sSaveConn').onclick = async () => {
-    S.settings.gasUrl = $('#sUrl').value.trim(); S.settings.gasKey = $('#sKey').value; persist(false);
-    if(!S.settings.gasUrl){ setSync(); toast('連携を解除しました'); return; }
-    if(!/^https:\/\/script\.google\.com\//.test(S.settings.gasUrl)){ toast('URLが正しくないようです'); return; }
-    const ok = await syncNow(); toast(ok ? '接続できました。シートに保存しました' : '接続できませんでした。URLと合言葉を確認してください'); render();
-  };
-  $('#sPush').onclick = async () => { const ok = await syncNow(); toast(ok ? 'シートに保存しました' : '保存できませんでした'); render(); };
-  $('#sPull').onclick = pullFromSheet;
   if($('#fsCreate')) $('#fsCreate').onclick = fileCreate;
   if($('#fsOpen')) $('#fsOpen').onclick = fileOpen;
   if($('#fsResume')) $('#fsResume').onclick = fileResume;
   if($('#fsStop')) $('#fsStop').onclick = fileStop;
-  $('#xIn').onclick = () => $('#xFile').click();
-  $('#xFile').onchange = async e => { const fs = [...e.target.files]; e.target.value = ''; if(fs.length) await importExcel(fs); };
   $('#bOut').onclick = () => { download(`有給管理バックアップ_${todayStr()}.json`, JSON.stringify(S, null, 1), 'application/json'); };
   $('#bIn').onclick = () => $('#bFile').click();
   if($('#uUndo')) $('#uUndo').onclick = () => {
