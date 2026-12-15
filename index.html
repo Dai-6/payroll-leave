@@ -139,22 +139,36 @@ th.grp em{display:block;font-style:normal;font-size:11px;color:var(--sub);font-w
 .pdt{width:auto}.pdt td,.pdt th{padding:3px 3px;border-bottom:none}
 .slipwrap{background:#fff;border-radius:10px;padding:18px;color:#111}
 #print{display:none}
-.slip{-webkit-print-color-adjust:exact;print-color-adjust:exact;color:#111;background:#fff;font-family:'Noto Sans JP',sans-serif;width:150mm;margin:0 auto;font-size:12.5px;line-height:1.5}
-.slip .tt{background:#d9d9d9;text-align:center;font-weight:700;font-size:17px;letter-spacing:.3em;padding:4px}
-.slip .mo{background:#ececec;text-align:center;margin-top:6px;padding:2px;font-size:12px}
-.slip .nm{display:flex;justify-content:space-between;border-bottom:1.5px solid #111;margin:14px 0 10px;padding:0 6px 3px;font-size:16px;font-weight:700}
-.slip .sec{text-align:center;font-weight:700;margin:10px 0 3px}
-.slip table{width:100%;border-collapse:collapse}
-.slip td{border:1px solid #333;padding:2px 6px;height:22px;font-size:12.5px}
-.slip td.l{background:#d9d9d9;font-weight:700;text-align:center;width:46%}
-.slip td.v{text-align:right;font-family:'Noto Sans JP',sans-serif}
-.slip td.u{border:none;width:10%;padding-left:3px}
-.slip tr.tot td.l{background:#bfbfbf}
-.slip .foot{display:flex;gap:14px;margin-top:14px;align-items:flex-start}
-.slip .msg{flex:1;text-align:center;white-space:pre-line;font-size:12px}
-.slip .ded{width:48%}
-.slip .of{text-align:center;font-weight:700;font-size:14px;margin-top:16px;letter-spacing:.1em}
-.slip .sub{font-size:11px;color:#444;margin-top:8px}
+.slip{-webkit-print-color-adjust:exact;print-color-adjust:exact;--ink:#1d2433;--sub2:#6b7385;--rule:#d9dee6;--soft:#f3f6fa;--acc3:#1f4e79;color:var(--ink);background:#fff;font-family:'Noto Sans JP',sans-serif;width:170mm;margin:0 auto;font-size:12.5px;line-height:1.6}
+.slip .num{font-family:'Inter','Noto Sans JP',sans-serif;font-variant-numeric:tabular-nums}
+.slip .hd{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:2.5px solid var(--acc3);padding-bottom:8px}
+.slip .hd .t1{font-size:22px;font-weight:700;letter-spacing:.25em;color:var(--acc3)}
+.slip .hd .t2{font-size:12px;color:var(--sub2);margin-top:2px}
+.slip .hd .rt{text-align:right;font-size:12px;color:var(--sub2)}
+.slip .hd .rt b{display:block;font-size:16px;color:var(--ink)}
+.slip .who{display:flex;align-items:baseline;gap:10px;margin:16px 0 18px;padding-bottom:4px;border-bottom:1px solid var(--ink);width:75mm}
+.slip .who b{font-size:19px}
+.slip h3{font-size:12.5px;font-weight:700;color:var(--acc3);margin:0 0 4px;letter-spacing:.1em}
+.slip table.t{width:100%;border-collapse:collapse;margin-bottom:16px}
+.slip table.t th{font-size:11px;font-weight:500;color:var(--sub2);text-align:right;padding:4px 10px;border-bottom:1.5px solid var(--acc3);background:var(--soft)}
+.slip table.t th:first-child,.slip table.t th:nth-child(2){text-align:left}
+.slip table.t td{padding:4px 10px;border-bottom:1px solid #eceff4;white-space:nowrap}
+.slip table.t td.g{font-weight:700;width:32mm;vertical-align:top}
+.slip table.t td.s{color:var(--ink)}
+.slip table.t td.r{text-align:right}
+.slip table.t td.e{color:#b6bcc8}
+.slip table.t tr.sub td{font-weight:700;border-bottom:1px solid var(--rule)}
+.slip table.t tr.sub td.r:last-child{color:var(--acc3)}
+.slip table.t tr.gs td{border-top:1px solid var(--rule)}
+.slip table.t tr.total td{background:var(--soft);font-weight:700;font-size:13.5px;border-top:1.5px solid var(--acc3);border-bottom:1.5px solid var(--acc3)}
+.slip .net{display:flex;justify-content:space-between;align-items:center;background:var(--acc3);color:#fff;border-radius:6px;padding:12px 18px;margin:4px 0 16px}
+.slip .net span{font-size:14px;font-weight:700;letter-spacing:.15em}
+.slip .net b{font-size:26px}
+.slip .net small{font-size:13px;margin-left:3px}
+.slip .msg2{border-left:3px solid var(--acc3);background:var(--soft);padding:10px 14px;white-space:pre-line;border-radius:0 6px 6px 0}
+.slip .note2{font-size:11px;color:var(--sub2);margin-top:8px}
+.slip .logo2{text-align:center;margin-top:22px}
+.slip .logo2 img{max-width:60mm;object-fit:contain}
 @page{size:A4 portrait;margin:14mm}
 @media print{
   body{background:#fff!important;color:#000}
@@ -182,6 +196,7 @@ th.grp em{display:block;font-style:normal;font-size:11px;color:var(--sub);font-w
     <button class="nav" data-view="annual"><span class="ic">Σ</span>年間合計</button>
     <button class="nav" data-view="settings"><span class="ic">⚙</span>設定・バックアップ</button>
     <div class="aside-foot">
+      <div class="sync" style="margin-bottom:6px"><span class="dot" id="fileDot"></span><span id="fileText">ファイル保存：未設定</span></div>
       <div class="sync"><span class="dot" id="syncDot"></span><span id="syncText">シート連携：未設定</span></div>
     </div>
   </aside>
@@ -195,7 +210,7 @@ th.grp em{display:block;font-style:normal;font-size:11px;color:var(--sub);font-w
 'use strict';
 /* ========== データ ========== */
 const STORE_KEY = 'yukyu-kanri-v1';
-const EMPTY = () => ({version:1, staff:[], months:{}, days:{}, att:{}, leaves:[], settings:{office:'', gasUrl:'', gasKey:'', startDate:'', rates:[{from:'2000-01', d1:515, d2:825, d3:1130, d4:'', d5:'', hourly:1231}], slipTitle:'給料明細', slipShowLeave:false, slipShowYk:false, slipMsg:'日々の授業、お疲れ様です。\n今月もありがとうございました。\n来月もまたよろしくお願いします！！'}, updatedAt:null});
+const EMPTY = () => ({version:1, staff:[], months:{}, days:{}, att:{}, leaves:[], settings:{office:'', gasUrl:'', gasKey:'', startDate:'', rates:[{from:'2000-01', d1:515, d2:825, d3:1130, d4:'', d5:'', hourly:1231}], slipTitle:'給料明細', slipShowLeave:false, slipShowYk:false, slipLogo:'', slipLogoSize:'m', slipMsg:'日々の授業、お疲れ様です。\n今月もありがとうございました。\n来月もまたよろしくお願いします！！'}, updatedAt:null});
 let S = EMPTY();
 let storageOK = true;
 function load(){
@@ -207,6 +222,82 @@ function persist(sync=true){
   clearMemo(); S.updatedAt = new Date().toISOString();
   try{ localStorage.setItem(STORE_KEY, JSON.stringify(S)); }catch(e){ storageOK = false; toast('ブラウザに保存できませんでした'); }
   if(sync) scheduleSync();
+  scheduleFileSave();
+}
+/* ========== パソコンのファイルに自動保存（Chrome・Edge） ========== */
+const FS_OK = typeof window.showSaveFilePicker === 'function';
+let fileH = null, fileOK = false, fileLast = null, fileErr = '', fileTimer = null;
+const idb = {
+  db(){ return new Promise((ok, ng) => { const r = indexedDB.open('yukyu-kanri', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => ok(r.result); r.onerror = () => ng(r.error); }); },
+  async get(k){ try{ const d = await this.db(); return await new Promise(ok => { const q = d.transaction('kv').objectStore('kv').get(k); q.onsuccess = () => ok(q.result || null); q.onerror = () => ok(null); }); }catch(e){ return null; } },
+  async set(k, v){ try{ const d = await this.db(); await new Promise(ok => { const t = d.transaction('kv','readwrite'); t.objectStore('kv').put(v, k); t.oncomplete = ok; t.onerror = ok; }); }catch(e){} },
+  async del(k){ try{ const d = await this.db(); await new Promise(ok => { const t = d.transaction('kv','readwrite'); t.objectStore('kv').delete(k); t.oncomplete = ok; t.onerror = ok; }); }catch(e){} }
+};
+function scheduleFileSave(){ if(!fileH || !fileOK) return; clearTimeout(fileTimer); fileTimer = setTimeout(writeFile, 400); }
+async function writeFile(){
+  if(!fileH || !fileOK) return false;
+  try{ const w = await fileH.createWritable(); await w.write(JSON.stringify(S)); await w.close(); fileLast = new Date(); fileErr = ''; setFileStatus(); return true; }
+  catch(e){ fileErr = 'ファイルに保存できませんでした'; try{ fileOK = (await fileH.queryPermission({mode:'readwrite'})) === 'granted'; }catch(_){ fileOK = false; } setFileStatus(); return false; }
+}
+async function readFileData(h){ const f = await h.getFile(); const d = JSON.parse(await f.text()); if(!d || !Array.isArray(d.staff) || typeof d.months !== 'object') throw new Error('形式が違います'); return d; }
+function applyLoaded(d, reason){
+  snapshot(reason); const keep = S.settings;
+  S = Object.assign(EMPTY(), d); S.settings = Object.assign(EMPTY().settings, d.settings||{}, {gasUrl:keep.gasUrl||d.settings?.gasUrl||'', gasKey:keep.gasKey||d.settings?.gasKey||''});
+  try{ localStorage.setItem(STORE_KEY, JSON.stringify(S)); }catch(e){}
+}
+async function fileCreate(){
+  if(!FS_OK){ toast('このブラウザでは使えません（パソコンのChromeかEdgeで開いてください）'); return; }
+  try{
+    const h = await window.showSaveFilePicker({suggestedName:'給与データ.json', types:[{description:'給与・有給管理のデータ', accept:{'application/json':['.json']}}]});
+    fileH = h; fileOK = true; await idb.set('file', h);
+    if(await writeFile()) toast('このファイルへの自動保存を始めました');
+    render();
+  }catch(e){ if(e && e.name !== 'AbortError') toast('保存先を作れませんでした'); }
+}
+async function fileOpen(){
+  if(!FS_OK){ toast('このブラウザでは使えません（パソコンのChromeかEdgeで開いてください）'); return; }
+  try{
+    const [h] = await window.showOpenFilePicker({types:[{description:'給与・有給管理のデータ', accept:{'application/json':['.json']}}]});
+    const d = await readFileData(h);
+    const msg = `「${h.name}」を開きます（講師${d.staff.length}人、${d.updatedAt ? new Date(d.updatedAt).toLocaleString('ja-JP')+' 保存' : ''}）。` + (S.staff.length ? `\n\n今アプリに入っているデータ（${nowSummary()}）は、このファイルの内容に置き換わります（「読み込み前に戻す」で戻せます）。` : '') + `\nこれから先の入力も、このファイルに自動で保存します。よろしいですか？`;
+    if(!confirm(msg)) return;
+    if((await h.requestPermission({mode:'readwrite'})) !== 'granted'){ toast('ファイルへの保存が許可されませんでした'); return; }
+    applyLoaded(d, 'ファイルを開く'); fileH = h; fileOK = true; await idb.set('file', h); fileLast = null;
+    render(); toast('ファイルを開きました');
+  }catch(e){ if(e && e.name !== 'AbortError') toast('このファイルは開けません：' + (e.message||'')); }
+}
+async function fileResume(){
+  if(!fileH) return;
+  try{
+    if((await fileH.requestPermission({mode:'readwrite'})) !== 'granted'){ toast('許可されませんでした'); return; }
+    fileOK = true;
+    const d = await readFileData(fileH);
+    if(d.updatedAt && (!S.updatedAt || d.updatedAt > S.updatedAt) && JSON.stringify(d) !== JSON.stringify(S)){
+      if(confirm(`ファイル「${fileH.name}」の方が新しいデータです（${new Date(d.updatedAt).toLocaleString('ja-JP')} 保存）。ファイルの内容を読み込みますか？\n（「キャンセル」なら、今アプリにあるデータでファイルを上書きします）`)){ applyLoaded(d, 'ファイルから読み込み'); render(); toast('ファイルから読み込みました'); return; }
+    }
+    await writeFile(); render(); toast('自動保存を再開しました');
+  }catch(e){ toast('ファイルを読めませんでした：' + (e.message||'')); }
+}
+async function fileStop(){ if(!confirm('ファイルへの自動保存をやめますか？（ファイルそのものは消えません）')) return; fileH = null; fileOK = false; await idb.del('file'); render(); }
+function setFileStatus(){
+  const el = $('#fileText'), dot = $('#fileDot'); if(!el) return;
+  if(!fileH){ dot.className = 'dot'; el.textContent = 'ファイル保存：未設定'; return; }
+  if(!fileOK){ dot.className = 'dot busy'; el.textContent = 'ファイル保存：許可が必要'; return; }
+  if(fileErr){ dot.className = 'dot err'; el.textContent = fileErr; return; }
+  dot.className = 'dot ok'; el.textContent = `ファイル保存済み${fileLast ? ' ' + fileLast.toLocaleTimeString('ja-JP',{hour:'2-digit',minute:'2-digit'}) : ''}`;
+}
+async function initFile(){
+  if(!FS_OK) return;
+  const h = await idb.get('file'); if(!h) { setFileStatus(); render(); return; }
+  fileH = h; try{ fileOK = (await h.queryPermission({mode:'readwrite'})) === 'granted'; }catch(e){ fileOK = false; }
+  setFileStatus(); render();
+}
+function fileBanner(){
+  if(!FS_OK) return '';
+  if(fileH && !fileOK) return `<div class="note" style="border-color:rgba(255,181,71,.5);margin:0 0 16px;display:flex;align-items:center;gap:12px;flex-wrap:wrap"><span>ファイル「${esc(fileH.name)}」への自動保存を続けるには、許可が必要です（開くたびに1回）。</span><button class="pri sm" id="fbResume">許可して再開</button></div>`;
+  if(!fileH && !S.staff.length) return `<div class="note" style="margin:0 0 16px;display:flex;align-items:center;gap:12px;flex-wrap:wrap"><span>データがありません。保存しておいたファイル（給与データ.json など）があれば、開くと元に戻ります。</span><button class="pri sm" id="fbOpen">保存ファイルを開く</button></div>`;
+  if(!fileH) return `<div class="note" style="margin:0 0 16px;display:flex;align-items:center;gap:12px;flex-wrap:wrap"><span>パソコンのファイルへの自動保存が未設定です。ブラウザの履歴やCookieを消すとデータも消えるので、設定しておいてください。</span><button class="sm" id="fbSet">設定する</button></div>`;
+  return '';
 }
 /* 読み込みの直前の状態を控える（元に戻す用） */
 const UNDO_KEY = STORE_KEY + '-undo';
@@ -461,7 +552,11 @@ function render(){
   clearMemo();
   $('#officeName').textContent = S.settings.office || 'PAYROLL & LEAVE';
   const fn = {home:vHome, days:vDays, monthly:vMonthly, leave:vLeave, budget:vBudget, slip:vSlip, tax:vTax, annual:vAnnual, settings:vSettings}[view];
-  $('#main').innerHTML = (storageOK ? '' : '<div class="note" style="border-color:var(--bad);color:var(--bad)">このブラウザではデータを保存できません。閉じると消えます。</div>') + fn();
+  $('#main').innerHTML = (storageOK ? '' : '<div class="note" style="border-color:var(--bad);color:var(--bad)">このブラウザではデータを保存できません。閉じると消えます。</div>') + fileBanner() + fn();
+  if($('#fbResume')) $('#fbResume').onclick = fileResume;
+  if($('#fbOpen')) $('#fbOpen').onclick = fileOpen;
+  if($('#fbSet')) $('#fbSet').onclick = () => go('settings');
+  setFileStatus();
   bind[view] && bind[view]();
 }
 /* 月の選択欄：入力の途中で画面が描き直されないようにする */
@@ -873,33 +968,46 @@ function wareki(m){ const [y,mo] = m.split('-').map(Number); return y>=2019 ? `�
 function slipHTML(st, m){
   const c = calc(m, st); if(!c) return '';
   const L = ledger(st, m+'-'+pad(daysInMonth(m)));
-  const row = (l, v, u, cls='') => `<tr class="${cls}"><td class="l">${l}</td><td class="v">${v===''||v==null ? '' : (typeof v==='number' ? yen(v) : v)}</td><td class="u">${u}</td></tr>`;
+  const Y = v => `<span class="num">${yen(v)}</span>`;
+  const q = (v, u) => v ? `<span class="num">${fmtDays(v)}</span>${u}` : '';
   const K = Math.max(3, c.days[3]||has(c.R.d4) ? 4 : 3, c.days[4]||has(c.R.d5) ? 5 : 3);
-  const kr = Array.from({length:K}, (_,i) => row(`${'１２３４５'[i]}コマ担当（${yen(+c.R['d'+(i+1)]||0)}円）`, c.days[i]||'', '日')).join('');
+  const sep = S.settings.slipShowYk && (c.a6 || c.lvDays); const a5 = sep ? c.a5 : c.a5 + c.a6;
+  /* 1行：グループ名 | 内訳 | 数量 | 単価 | 金額 */
+  const tr = (g, label, qty, unit, amt, cls='') => `<tr class="${cls}"><td class="g">${g}</td><td class="s">${label}</td><td class="r">${qty}</td><td class="r">${unit}</td><td class="r">${amt}</td></tr>`;
+  const days = Array.from({length:K}, (_,i) => tr(i===0 ? '② 日次手当' : '', `${i+1}コマ担当`, q(c.days[i],'日'), `${Y(+c.R['d'+(i+1)]||0)}円`, '', i===0 ? 'gs' : '')).join('');
   const hl = ['研修会参加','イベント対応・販促活動','その他事務作業'];
-  const msg = esc(S.settings.slipMsg||'');
+  const hrs = hl.map((l,i) => tr(i===0 ? '④ その他業務' : '', l, q(c.h[i],'時間'), `${Y(c.hourly)}円`, '', i===0 ? 'gs' : '')).join('');
   return `<div class="slip">
-    <div class="tt">${esc(S.settings.slipTitle||'給料明細')}</div>
-    <div class="mo">${wareki(m)}</div>
-    <div class="nm"><span>${esc(st.name)}</span><span>様</span></div>
-    <div class="sec">＜講師業務＞</div>
-    <table>${row('勤務コマ数', c.koma||'', 'コマ')}${row('コマ単価', c.komaRate, '円')}${row('① 講師業務支給額', c.a1, '円','tot')}</table>
-    <div class="sec">＜日次手当＞</div>
-    <table>${kr}${row('その他出勤日', c.od||'', '日')}${row('勤務日数合計', c.wd||'', '日')}${row('② 日次手当支給額', c.a2, '円','tot')}</table>
-    <div class="sec">＜交通費＞</div>
-    <table>${row('交通費／日', c.trDay, '円')}${row('③ 交通費支給額', c.a3, '円','tot')}</table>
-    <div class="sec">＜その他業務＞</div>
-    <table>${hl.map((l,i) => row(l, c.h[i]||'', '時間')).join('')}${row('④ その他業務支給額', c.a4, '円','tot')}</table>
-    ${(() => { const sep = S.settings.slipShowYk && (c.a6 || c.lvDays); const a5 = sep ? c.a5 : c.a5 + c.a6;
-      return `<table style="margin-top:8px">${row('⑤ その他手当', a5||'', '円','tot')}</table>
-      ${sep ? `<table style="margin-top:8px">${row(`⑥ 有給休暇手当（${fmtDays(c.lvDays)}日）`, c.a6, '円','tot')}</table>` : ''}
-      <table style="margin-top:12px">${row(sep ? '①～⑥ 総支給額' : '①～⑤ 総支給額', c.gross, '円','tot')}</table>`; })()}
-    <div class="foot">
-      <div class="msg">${msg}</div>
-      <div class="ded"><table>${row('所得税', c.tax, '円')}${row('差引支給額', c.net, '円','tot')}</table></div>
-    </div>
-    <div class="sub">支給日：${jd(payDate(m))}${S.settings.slipShowLeave ? `　／　有給休暇の残日数：${fmtDays(L.remain)}日（${jd(m+'-'+pad(daysInMonth(m)))}時点）` : ''}</div>
-    <div class="of">${esc(S.settings.office||'')}</div>
+    <div class="hd"><div><div class="t1">${esc(S.settings.slipTitle||'給料明細')}</div><div class="t2">${esc(S.settings.office||'')}</div></div>
+      <div class="rt"><b>${wareki(m)}</b>対象期間 <span class="num">${jd(m+'-01')}〜${jd(m+'-'+pad(daysInMonth(m)))}</span><br>支給日 <span class="num">${jd(payDate(m))}</span></div></div>
+    <div class="who"><b>${esc(st.name)}</b><span>様</span></div>
+    <h3>支給</h3>
+    <table class="t">
+      <thead><tr><th>項目</th><th>内訳</th><th>数量</th><th>単価</th><th>金額（円）</th></tr></thead>
+      <tbody>
+        ${tr('① 講師業務', '授業', q(c.koma,'コマ'), `${Y(c.komaRate)}円`, Y(c.a1), 'gs sub')}
+        ${days}
+        ${tr('', 'その他出勤日', q(c.od,'日'), '', '')}
+        ${tr('', '小計', q(c.wd,'日'), '', Y(c.a2), 'sub')}
+        ${tr('③ 交通費', '実費', '', '', Y(c.a3), 'gs sub')}
+        ${hrs}
+        ${tr('', '小計', q(c.hours,'時間'), '', Y(c.a4), 'sub')}
+        ${tr('⑤ その他手当', '', '', '', a5 ? Y(a5) : '', 'gs sub')}
+        ${sep ? tr('⑥ 有給休暇手当', '', q(c.lvDays,'日'), '', Y(c.a6), 'gs sub') : ''}
+        <tr class="total"><td colspan="4">総支給額</td><td class="r">${Y(c.gross)}</td></tr>
+      </tbody>
+    </table>
+    <h3>控除</h3>
+    <table class="t">
+      <tbody>
+        <tr class="gs"><td class="g">所得税</td><td class="s"></td><td class="r"></td><td class="r"></td><td class="r">${Y(c.tax)}</td></tr>
+        <tr class="total"><td colspan="4">控除合計</td><td class="r">${Y(c.tax)}</td></tr>
+      </tbody>
+    </table>
+    <div class="net"><span>差引支給額</span><b class="num">${yen(c.net)}<small>円</small></b></div>
+    <div class="msg2">${esc(S.settings.slipMsg||'')}</div>
+    ${S.settings.slipShowLeave ? `<div class="note2">有給休暇の残日数：${fmtDays(L.remain)}日（${jd(m+'-'+pad(daysInMonth(m)))}時点）</div>` : ''}
+    ${S.settings.slipLogo ? `<div class="logo2"><img src="${S.settings.slipLogo}" alt="" style="height:${{s:10,m:14,l:18}[S.settings.slipLogoSize||'m']}mm"></div>` : ''}
   </div>`;
 }
 function vSlip(){
@@ -1082,9 +1190,22 @@ function vSettings(){
   </div>
   <div class="panel"><h2>給与明細の文面</h2>
     <div class="grid2"><label class="f">タイトル<input id="slT" value="${esc(st.slipTitle)}"></label><label class="f">メッセージ（改行できます）<textarea id="slM" rows="3">${esc(st.slipMsg)}</textarea></label></div>
+    <div class="row" style="margin-top:12px;align-items:flex-start">
+      <div><div class="small muted" style="margin-bottom:4px">ロゴ（明細の一番下に表示）</div>
+        <div class="row"><button id="lgPick">${st.slipLogo ? 'ロゴを変更' : 'ロゴ画像を選ぶ'}</button>${st.slipLogo ? '<button class="sm danger" id="lgDel">ロゴを外す</button>' : ''}<input type="file" id="lgFile" accept="image/png,image/jpeg,image/svg+xml,image/webp" style="display:none"></div></div>
+      ${st.slipLogo ? `<div><div class="small muted" style="margin-bottom:4px">大きさ</div><select id="lgSize">${[['s','小（高さ10mm）'],['m','中（高さ14mm）'],['l','大（高さ18mm）']].map(([v,t]) => `<option value="${v}" ${(st.slipLogoSize||'m')===v?'selected':''}>${t}</option>`).join('')}</select></div>
+      <div style="background:#fff;border-radius:8px;padding:8px 14px"><img src="${st.slipLogo}" alt="ロゴ" style="height:40px;max-width:180px;object-fit:contain;display:block"></div>` : ''}
+    </div>
+    <div class="small muted" style="margin-top:4px">画像はこのパソコンのブラウザにだけ保存されます（GitHubには上がりません）。背景が透明なPNGがきれいに出ます。</div>
     <label style="display:flex;gap:8px;align-items:center;margin-top:10px;font-size:13px"><input type="checkbox" id="slL" ${st.slipShowLeave?'checked':''}> 明細に有給休暇の残日数を表示する</label>
     <label style="display:flex;gap:8px;align-items:center;margin-top:6px;font-size:13px"><input type="checkbox" id="slY" ${st.slipShowYk?'checked':''}> 有給休暇手当を「⑥」として分けて表示する（オフのときは⑤その他手当に含めて表示）</label>
     <div class="small muted" style="margin-top:6px">明細の一番下には、上の「教室名」が入ります（例：明光義塾 北巽教室）。</div>
+  </div>
+  <div class="panel" style="border-color:rgba(59,227,255,.35)"><h2>パソコンのファイルに自動保存（おすすめ）</h2>
+    ${!FS_OK ? '<div class="note" style="color:var(--warn)">このブラウザでは使えません。パソコンのChromeかEdgeで開いてください。</div>' : `
+    <div class="row">${fileH ? `<span class="tag ${fileOK ? 'ok' : 'warn'}">${esc(fileH.name)}：${fileOK ? '自動保存中' : '許可が必要'}</span>${fileOK ? '' : '<button class="pri" id="fsResume">許可して再開</button>'}<button id="fsOpen">別のファイルを開く</button><button class="sm danger" id="fsStop">自動保存をやめる</button>`
+      : `<button class="pri" id="fsCreate">保存先のファイルを作る</button><button id="fsOpen">保存しておいたファイルを開く</button>`}</div>
+    <div class="note">入力するたびに、選んだファイル（例：ドキュメントの「給与データ.json」）に自動で書き込みます。ブラウザの履歴やCookieを消しても、ファイルはパソコンに残ります。消したあとは「保存しておいたファイルを開く」で、そのファイルを選べば元どおりになります。アプリを開くたびに1回「許可して再開」を押してください。</div>`}
   </div>
   <div class="panel"><h2>Googleスプレッドシート連携</h2>
     <div class="grid2">
@@ -1118,6 +1239,21 @@ bind.settings = () => {
   $('#arSave').onclick = () => { readAr(); const f = S.settings.rates.map(r => r.from); if(new Set(f).size!==f.length){ $('#arErr').textContent = '同じ適用開始月の行が2つあります'; return; } S.settings.rates.sort((a,b) => a.from<b.from?-1:1); persist(); render(); toast('単価を保存しました'); };
   $('#slT').onchange = e => { S.settings.slipTitle = e.target.value; persist(); };
   $('#slY').onchange = e => { S.settings.slipShowYk = e.target.checked; persist(); };
+  $('#lgPick').onclick = () => $('#lgFile').click();
+  $('#lgFile').onchange = async e => {
+    const f = e.target.files[0]; e.target.value = ''; if(!f) return;
+    try{
+      let url = await new Promise((ok, ng) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = ng; r.readAsDataURL(f); });
+      if(!/svg/.test(f.type)){  /* 大きい画像は横600pxまでに縮めて保存（保存容量を節約） */
+        const img = await new Promise((ok, ng) => { const i = new Image(); i.onload = () => ok(i); i.onerror = ng; i.src = url; });
+        if(img.width > 600){ const cv = document.createElement('canvas'); cv.width = 600; cv.height = Math.round(img.height*600/img.width); cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height); url = cv.toDataURL('image/png'); }
+      }
+      if(url.length > 1500000){ toast('画像が大きすぎます。もう少し小さい画像を選んでください'); return; }
+      S.settings.slipLogo = url; persist(); render(); toast('ロゴを設定しました');
+    }catch(err){ toast('この画像は読み込めませんでした'); }
+  };
+  if($('#lgDel')) $('#lgDel').onclick = () => { if(!confirm('ロゴを外しますか？')) return; S.settings.slipLogo = ''; persist(); render(); };
+  if($('#lgSize')) $('#lgSize').onchange = e => { S.settings.slipLogoSize = e.target.value; persist(); toast('保存しました'); };
   $('#slL').onchange = e => { S.settings.slipShowLeave = e.target.checked; persist(); };
   $('#slM').onchange = e => { S.settings.slipMsg = e.target.value; persist(); };
   $('#sStart').onchange = e => { S.settings.startDate = e.target.value; persist(); toast('保存しました'); };
@@ -1129,6 +1265,10 @@ bind.settings = () => {
   };
   $('#sPush').onclick = async () => { const ok = await syncNow(); toast(ok ? 'シートに保存しました' : '保存できませんでした'); render(); };
   $('#sPull').onclick = pullFromSheet;
+  if($('#fsCreate')) $('#fsCreate').onclick = fileCreate;
+  if($('#fsOpen')) $('#fsOpen').onclick = fileOpen;
+  if($('#fsResume')) $('#fsResume').onclick = fileResume;
+  if($('#fsStop')) $('#fsStop').onclick = fileStop;
   $('#xIn').onclick = () => $('#xFile').click();
   $('#xFile').onchange = async e => { const fs = [...e.target.files]; e.target.value = ''; if(fs.length) await importExcel(fs); };
   $('#bOut').onclick = () => { download(`有給管理バックアップ_${todayStr()}.json`, JSON.stringify(S, null, 1), 'application/json'); };
@@ -1430,7 +1570,7 @@ document.addEventListener('keydown', e => {
     e.preventDefault(); window._staffNav(e.key==='ArrowLeft' ? -1 : 1);
   }
 });
-load(); go('home'); setSync(S.settings.lastSync ? 'ok' : '');
+load(); go('home'); setSync(S.settings.lastSync ? 'ok' : ''); initFile();
 </script>
 </body>
 </html>
