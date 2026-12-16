@@ -118,6 +118,11 @@ label.f{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--su
 .dc::placeholder{color:var(--acc);opacity:.8}
 .dt{width:28px;height:28px;padding:0;border-radius:6px;background:#0a0f19;color:var(--acc);font-weight:700}
 .dt.on{background:rgba(59,227,255,.12);border-color:var(--acc)}
+.dg th.dh{cursor:pointer;user-select:none;border-radius:4px}
+.dg th.dh:hover{background:rgba(255,255,255,.06)}
+.dg th.dh.cl{color:var(--sub)!important;opacity:.55}
+.dcell.cl{background:repeating-linear-gradient(135deg,rgba(255,255,255,.07) 0 3px,transparent 3px 7px);border-radius:4px}
+.dcell.cl .clx{display:block;height:26px}
 .dcell.lv .dc,.dcell.lv .dt{box-shadow:inset 0 0 0 1px var(--acc);background:rgba(59,227,255,.07)}
 .dk{position:absolute;top:0;right:2px;font-size:9px;color:var(--dim);font-family:var(--mono)}
 .seg{display:flex;border:1px solid var(--line2);border-radius:10px;overflow:hidden}
@@ -211,7 +216,7 @@ th.grp em{display:block;font-style:normal;font-size:11px;color:var(--sub);font-w
 'use strict';
 /* ========== データ ========== */
 const STORE_KEY = 'yukyu-kanri-v1';
-const EMPTY = () => ({version:1, staff:[], months:{}, days:{}, att:{}, leaves:[], settings:{office:'', gasUrl:'', gasKey:'', startDate:'', rates:[{from:'2000-01', d1:515, d2:825, d3:1130, d4:'', d5:'', hourly:1231}], slipTitle:'給料明細', slipShowLeave:false, slipShowYk:false, slipLogo:'', slipLogoSize:'m', slipMsg:'日々の授業、お疲れ様です。\n今月もありがとうございました。\n来月もまたよろしくお願いします！！'}, updatedAt:null});
+const EMPTY = () => ({version:1, staff:[], months:{}, days:{}, closed:{}, att:{}, leaves:[], settings:{office:'', gasUrl:'', gasKey:'', startDate:'', rates:[{from:'2000-01', d1:515, d2:825, d3:1130, d4:'', d5:'', hourly:1231}], slipTitle:'給料明細', slipShowLeave:false, slipShowYk:false, slipLogo:'', slipLogoSize:'m', slipMsg:'日々の授業、お疲れ様です。\n今月もありがとうございました。\n来月もまたよろしくお願いします！！'}, updatedAt:null});
 let S = EMPTY();
 let storageOK = true;
 function load(){
@@ -773,7 +778,9 @@ function vDays(){
   const dates = Array.from({length:nd}, (_,i) => `${m}-${pad(i+1)}`);
   const hol = d => { const w = dow(d); return w===0 || holidays(+d.slice(0,4)).has(d) ? 'var(--bad)' : (w===6 ? '#6aa8ff' : 'var(--sub)'); };
   const lv = new Set(S.leaves.filter(l => l.date.startsWith(m)).map(l => l.sid+'|'+(+l.date.slice(8))));
+  S.closed = S.closed || {}; const isCl = d => !!S.closed[d];
   const rows = list.map((st,ri) => `<tr data-sid="${st.id}"><td class="nm"><b>${esc(st.name)}</b></td>${dates.map((d,ci) => {
+      if(isCl(d)) return `<td class="dcell cl" title="${jd(d)}（休校日）"><span class="clx"></span></td>`;
       const x = dayCell(m, st.id, ci+1) || {}; const v = x[layer]; const isLv = lv.has(st.id+'|'+(ci+1));
       const other = layer!=='k' && +x.k ? `<span class="dk">${x.k}</span>` : '';
       return `<td class="dcell${isLv?' lv':''}" title="${jd(d)}${isLv?'（有給）':''}">${other}${L.toggle
@@ -787,11 +794,12 @@ function vDays(){
     <div class="spacer"></div>
     <div class="seg">${LAYERS.map(x => `<button class="sg${x.k===layer?' on':''}" data-l="${x.k}">${x.label}</button>`).join('')}</div>
   </div>
-  <div class="small muted" style="margin:-2px 0 10px">${{k:'その日に担当したコマ数（0〜5）を入力。',h3:'その日の事務作業の時間を入力（0.5時間単位も可）。授業がなく時間だけ入れた日は、自動で「その他出勤日」になります。',h1:'その日の研修会参加の時間を入力。授業がなく時間だけ入れた日は、自動で「その他出勤日」になります。',h2:'その日のイベント対応・販促活動の時間を入力。授業がなく時間だけ入れた日は、自動で「その他出勤日」になります。',o:'授業も時間入力もないけれど出勤した日をクリックで○にします（その他出勤日）。時間を入れた日は自動でその他出勤日になります。',tr:'交通費を日ごとに払う人だけ入力。入力した月は、日額×勤務日数ではなくこの合計を使います。'}[layer]} 矢印キー・Enterで移動できます。<span style="color:var(--acc)">■</span> は有給の日。</div>
+  <div class="small muted" style="margin:-2px 0 4px">日付をクリックすると、その日を休校日（入力できない日）にします。もう一度クリックで元に戻ります。</div>
+  <div class="small muted" style="margin:0 0 10px">${{k:'その日に担当したコマ数（0〜5）を入力。',h3:'その日の事務作業の時間を入力（0.5時間単位も可）。授業がなく時間だけ入れた日は、自動で「その他出勤日」になります。',h1:'その日の研修会参加の時間を入力。授業がなく時間だけ入れた日は、自動で「その他出勤日」になります。',h2:'その日のイベント対応・販促活動の時間を入力。授業がなく時間だけ入れた日は、自動で「その他出勤日」になります。',o:'授業も時間入力もないけれど出勤した日をクリックで○にします（その他出勤日）。時間を入れた日は自動でその他出勤日になります。',tr:'交通費を日ごとに払う人だけ入力。入力した月は、日額×勤務日数ではなくこの合計を使います。'}[layer]} 矢印キー・Enterで移動できます。<span style="color:var(--acc)">■</span> は有給の日。</div>
   <div class="panel" style="overflow-x:auto;padding:12px">${list.length ? `
     <table class="dg" style="width:${110+nd*31+60}px"><colgroup><col style="width:110px">${'<col class="dd">'.repeat(nd)}<col style="width:60px"></colgroup><thead>
-      <tr><th class="nm">講師</th>${dates.map((d,i) => `<th style="color:${hol(d)}">${i+1}</th>`).join('')}<th class="n">合計</th></tr>
-      <tr><th></th>${dates.map(d => `<th style="color:${hol(d)};font-size:11px">${WD[dow(d)]}</th>`).join('')}<th class="n small">${L.unit}</th></tr>
+      <tr><th class="nm">講師</th>${dates.map((d,i) => `<th class="dh${isCl(d)?' cl':''}" data-day="${d}" style="color:${hol(d)}" title="クリックで${isCl(d)?'休校日を元に戻す':'休校日にする'}">${i+1}</th>`).join('')}<th class="n">合計</th></tr>
+      <tr><th></th>${dates.map(d => `<th class="dh${isCl(d)?' cl':''}" data-day="${d}" style="color:${hol(d)};font-size:11px" title="クリックで${isCl(d)?'休校日を元に戻す':'休校日にする'}">${isCl(d) ? '休' : WD[dow(d)]}</th>`).join('')}<th class="n small">${L.unit}</th></tr>
     </thead><tbody>${rows}</tbody>
     <tfoot><tr><td>合計</td>${dates.map((d,i) => `<td class="n ct" data-ct="${i+1}"></td>`).join('')}<td class="n" id="gt"></td></tr></tfoot></table>`
     : '<div class="empty">この月に在籍している講師がいません。</div>'}</div>
@@ -827,7 +835,19 @@ bind.days = () => {
   $('#dPrev').onclick = () => { dayMonth = ymAdd(dayMonth,-1); render(); };
   $('#dNext').onclick = () => { dayMonth = ymAdd(dayMonth,1); render(); };
   document.querySelectorAll('.sg').forEach(b => b.onclick = () => { layer = b.dataset.l; render(); });
-  const move = (el, dr, dc) => { const t = document.querySelector(`[data-r="${+el.dataset.r+dr}"][data-c="${+el.dataset.c+dc}"]`); if(t){ t.focus(); if(t.select) t.select(); } };
+  const move = (el, dr, dc) => { let r = +el.dataset.r + dr, c = +el.dataset.c + dc; for(let n=0; n<40 && c>=0; n++, c += dc){ const t = document.querySelector(`[data-r="${r}"][data-c="${c}"]`); if(t){ t.focus(); if(t.select) t.select(); return; } if(!dc) return; } };
+  document.querySelectorAll('th.dh').forEach(th => th.onclick = () => {
+    const d = th.dataset.day, dn = +d.slice(8), m = dayMonth; S.closed = S.closed || {};
+    if(S.closed[d]){ delete S.closed[d]; persist(); render(); toast(`${jd(d)}を元に戻しました`); return; }
+    const has = Object.keys(S.days[m]||{}).filter(sid => (S.days[m][sid]||{})[dn]);
+    const lvs = S.leaves.filter(l => l.date===d).length;
+    if(has.length || lvs){
+      const msg = `${jd(d)}を休校日にします。` + (has.length ? `\nこの日には${has.length}人分の入力があります。休校日にすると、この日の入力は消えます。` : '') + (lvs ? `\nこの日の有給の記録（${lvs}件）は消えずに残ります。` : '') + '\nよろしいですか？';
+      if(!confirm(msg)) return;
+      has.forEach(sid => { delete S.days[m][sid][dn]; if(!Object.keys(S.days[m][sid]).length) delete S.days[m][sid]; });
+    }
+    S.closed[d] = 1; persist(); render(); toast(`${jd(d)}を休校日にしました`);
+  });
   document.querySelectorAll('.dc').forEach(i => {
     i.onchange = () => { const v = i.value.trim().replace(/[０-９．]/g, c => String.fromCharCode(c.charCodeAt(0)-0xFEE0));
       if(v!=='' && (isNaN(+v) || +v<0 || (layer==='k' && (+v>5 || !Number.isInteger(+v))))){ i.style.borderColor = 'var(--bad)'; toast(layer==='k' ? 'コマ数は0〜5の整数で入力してください' : '0以上の数字を入力してください'); return; }
