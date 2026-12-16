@@ -781,7 +781,7 @@ function vDays(){
         : `<input class="dc" inputmode="decimal" data-r="${ri}" data-c="${ci}" data-sid="${st.id}" data-d="${ci+1}" value="${esc(v??'')}" placeholder="${isLv?'有':''}">`}</td>`; }).join('')}
       <td class="n rt" data-rt="${st.id}"></td></tr>`).join('');
   return `
-  <h1>勤務表</h1><p class="lead">講師担当表と同じように、日ごとに入力します。1〜3コマ担当の日数・勤務日数・時間・交通費は自動で集計され、「月別入力」と給与明細に反映されます。</p>
+  <h1>勤務表</h1><p class="lead">日ごとに入力します。コマ数ごとの日数・勤務日数・時間・交通費は自動で集計され、「月別入力」と給与明細に反映されます。</p>
   <div class="row" style="margin-bottom:12px">
     <button id="dPrev">◀</button><input type="month" id="dSel" value="${m}"><button id="dNext">▶</button>
     <div class="spacer"></div>
@@ -881,7 +881,7 @@ function vMonthly(){
       <tr class="ch"><th class="nmh">講師</th>${kcols.map(i => `<th${i===1?' class="gs"':''} title="${i}コマ担当の日数">${i}コマ</th>`).join('')}<th title="その他出勤日（授業はなく、研修・販促・事務だけの日）">その他</th><th class="gs" title="研修会参加">研修</th><th title="イベント対応・販促活動">販促</th><th title="その他事務作業">事務</th><th class="gs">交通費</th><th title="その他手当">その他</th><th title="有給休暇手当">有給</th><th>所得税</th><th class="gs" title="総支給額">総支給</th><th title="差引支給額">差引</th></tr>
     </thead><tbody>${rows}</tbody>
     <tfoot><tr><td>合計</td><td colspan="${K+8}" class="small gs" id="sumInfo" style="color:var(--sub);font-weight:400;white-space:normal"></td><td class="n gs" id="sum-gross"></td><td class="n" id="sum-net"></td></tr></tfoot></table>
-    <div class="note">交通費・有給手当・所得税は空欄なら自動計算です（グレーの数字が自動の値。交通費は勤務日数×日額）。違う金額にしたいときだけ入力してください。勤務がなかった月は「1コマ」に0を入れておくと、有給の判定で「データ不足」になりません。</div>`
+    <div class="note">交通費・有給手当・所得税は空欄なら自動計算です（グレーの数字が自動の値。交通費は勤務日数×日額）。違う金額にしたいときだけ入力してください。勤務がなかった月は「1コマ」に0を入れておくと、有給手当（平均賃金）の計算で「データ不足」になりません。</div>`
     : '<div class="empty">この月に在籍している講師がいません。</div>'}</div>`;
 }
 function updateMonthRows(){
@@ -1227,7 +1227,7 @@ bind.annual = () => {
 function vSettings(){
   const st = S.settings;
   return `
-  <h1>設定・バックアップ</h1><p class="lead">データはこのパソコンのこのブラウザに保存されています。</p>
+  <h1>設定・バックアップ</h1>
   <div class="panel"><h2>基本</h2>
     <div class="grid2"><label class="f">教室名（左上と給与明細に表示）<input id="sOffice" value="${esc(st.office)}" placeholder="〇〇教室"></label>
     <label class="f">利用開始日（これより前に終わった期間は「年5日未達」の警告を出しません）<input id="sStart" type="date" value="${esc(st.startDate)}"></label></div>
@@ -1243,7 +1243,6 @@ function vSettings(){
     <div class="grid2"><label class="f">タイトル<input id="slT" value="${esc(st.slipTitle)}"></label><label class="f">メッセージ（改行できます）<textarea id="slM" rows="3">${esc(st.slipMsg)}</textarea></label></div>
     <label style="display:flex;gap:8px;align-items:center;margin-top:10px;font-size:13px"><input type="checkbox" id="slL" ${st.slipShowLeave?'checked':''}> 明細に有給休暇の残日数を表示する</label>
     <label style="display:flex;gap:8px;align-items:center;margin-top:6px;font-size:13px"><input type="checkbox" id="slY" ${st.slipShowYk?'checked':''}> 有給休暇手当を「⑥」として分けて表示する（オフのときは⑤その他手当に含めて表示）</label>
-    <div class="small muted" style="margin-top:6px">明細の一番下には、上の「教室名」が入ります（例：明光義塾 北巽教室）。</div>
   </div>
   <div class="panel" style="border-color:rgba(59,227,255,.35)"><h2>パソコンのファイルに自動保存</h2>
     ${!FS_OK ? '<div class="note" style="color:var(--warn)">このブラウザでは使えません。パソコンのChromeかEdgeで開いてください。</div>' : `
