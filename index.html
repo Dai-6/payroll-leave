@@ -1312,7 +1312,7 @@ function reportCSV(y, rows){
 function vReport(){
   const y = annYear, rows = reportRows(y), E = S.settings.eltax || {};
   const fmt = new Set(['2026','2027']);
-  const tr = rows.map(r => { if(r.skip) return `<tr><td><b>${esc(r.x.st.name)}</b></td><td colspan="9" class="small muted">${esc(r.skip)}</td></tr>`;
+  const tr = rows.map(r => { if(r.skip) return `<tr><td></td><td style="white-space:nowrap"><b>${esc(r.x.st.name)}</b><div><span class="tag">対象外</span></div></td><td class="n">${yen(r.x.pay)}</td><td class="n">${yen(r.x.tax)}</td><td colspan="6" class="small muted" style="vertical-align:middle">${esc(r.skip)}</td></tr>`;
     const R = r.st.rep || {}, id = r.st.id, autoC = !R.city && r.city;
     const kind = r.nen ? '<span class="tag ok">年末調整</span>' : (r.st.taxType==='otsu' ? '<span class="tag">乙欄</span>' : '<span class="tag">中途退職</span>');
     const st = r.err.length ? `<span class="tag warn" title="${esc(r.err.join('、'))}">要入力：${esc(r.err.join('、'))}</span>` : '<span class="tag ok">OK</span>';
