@@ -56,6 +56,8 @@ td.n,th.n{text-align:right;font-family:var(--mono)}
 tfoot td{font-weight:600;border-top:1px solid var(--line2);border-bottom:none;color:var(--acc)}
 .tag{display:inline-block;font-size:12px;padding:2px 9px;border-radius:99px;border:1px solid var(--line2);color:var(--sub);white-space:nowrap}
 .tag.ok{color:var(--ok);border-color:rgba(62,224,143,.35);background:rgba(62,224,143,.08)}
+.rpt td{vertical-align:top}
+.rpt input,.rpt select{padding:5px 8px;font-size:12px}
 .tag.warn{color:var(--warn);border-color:rgba(255,181,71,.35);background:rgba(255,181,71,.08)}
 .tag.bad{color:var(--bad);border-color:rgba(255,93,115,.4);background:rgba(255,93,115,.08)}
 .tag.acc{color:var(--acc);border-color:rgba(59,227,255,.35);background:rgba(59,227,255,.08)}
@@ -1235,13 +1237,127 @@ function vAnnual(){
   </div>
   <div class="panel">${rows ? `<table><thead><tr><th>講師</th><th class="n">支払回数</th><th class="n">支払金額（交通費を除く）</th><th class="n">交通費</th><th class="n">源泉徴収税額</th></tr></thead><tbody>${rows}</tbody>
     <tfoot><tr><td>合計（${D.length}人）</td><td></td><td class="n">${yen(sum('pay'))}</td><td class="n">${yen(sum('tr'))}</td><td class="n">${yen(sum('tax'))}</td></tr></tfoot></table>` : '<div class="empty">この年の支払データがありません</div>'}
-  <div class="note">交通費は非課税の範囲内である前提で、支払金額から除いています。</div></div>`;
+  <div class="note">交通費は非課税の範囲内である前提で、支払金額から除いています。</div></div>` + vReport();
 }
 bind.annual = () => {
   $('#aPrev').onclick = () => { annYear = String(+annYear-1); render(); };
   $('#aNext').onclick = () => { annYear = String(+annYear+1); render(); };
+  bindReport();
   $('#aCsv').onclick = () => { const D = annualData(annYear); csvDownload(`年間合計_${annYear}.csv`, [['講師','支払回数','支払金額(交通費除く)','交通費','源泉徴収税額', ...Array.from({length:12},(_,i)=>`${i+1}月支払`)], ...D.map(x => [x.st.name, x.n, x.pay, x.tr, x.tax, ...x.by])]); };
 };
+
+/* ===== 給与支払報告書（eLTAX・PCdesk取り込み用CSV／総務省通知形式 令和8年分〜） ===== */
+const OSAKA_CITY = [['大阪市',27100],['堺市',27140],['岸和田市',27202],['豊中市',27203],['池田市',27204],['吹田市',27205],['泉大津市',27206],['高槻市',27207],['貝塚市',27208],['守口市',27209],['枚方市',27210],['茨木市',27211],['八尾市',27212],['泉佐野市',27213],['富田林市',27214],['寝屋川市',27215],['河内長野市',27216],['松原市',27217],['大東市',27218],['和泉市',27219],['箕面市',27220],['柏原市',27221],['羽曳野市',27222],['門真市',27223],['摂津市',27224],['高石市',27225],['藤井寺市',27226],['東大阪市',27227],['泉南市',27228],['四條畷市',27229],['交野市',27230],['大阪狭山市',27231],['阪南市',27232],['島本町',27301],['豊能町',27321],['能勢町',27322],['忠岡町',27341],['熊取町',27361],['田尻町',27362],['岬町',27366],['太子町',27381],['河南町',27382],['千早赤阪村',27383]];
+const CITY_NAME = Object.fromEntries(OSAKA_CITY.map(([n,c]) => [String(c), n]));
+function guessCity(addr){ const a = String(addr||'').replace(/^大阪府/, '').replace(/[\s\u3000]/g, ''); let best = null; for(const [n,c] of OSAKA_CITY){ if(a.startsWith(n) && (!best || n.length > best[0].length)) best = [n,c]; } return best ? String(best[1]) : ''; }
+const FUTSU = {'':'特別徴収', A:'普通徴収：普Ａ（総従業員が2人以下）', B:'普通徴収：普Ｂ（他の事業所で特別徴収）', C:'普通徴収：普Ｃ（給与が少なく税額を引けない）', D:'普通徴収：普Ｄ（給与の支払が不定期）', E:'普通徴収：普Ｅ（事業専従者）', F:'普通徴収：普Ｆ（退職者・退職予定者）'};
+const FUTSU_TEKI = {A:'普Ａ', B:'普Ｂ', C:'普Ｃ', D:'普Ｄ', E:'普Ｅ', F:'普Ｆ'};
+/* 年末調整の控除（給与収入190万円未満の人だけ自動計算。それ以上は手で確認） */
+const NENCHO = {2025:{kmin:650000, kiso:950000}, 2026:{kmin:740000, kiso:1040000}, 2027:{kmin:740000, kiso:1040000}};
+function toZen(s){ return String(s||'').replace(/[!-~]/g, c => c==='-' ? '－' : String.fromCharCode(c.charCodeAt(0)+0xFEE0)).replace(/ /g, '\u3000').replace(/([０-９])[ー‐−―](?=[０-９])/g, '$1－'); }
+const HK = (() => { const z = 'アイウエオカキクケコサシスセソタチツテトナニヌネノハヒフヘホマミムメモヤユヨラリルレロワヲンァィゥェォッャュョー', h = 'ｱｲｳｴｵｶｷｸｹｺｻｼｽｾｿﾀﾁﾂﾃﾄﾅﾆﾇﾈﾉﾊﾋﾌﾍﾎﾏﾐﾑﾒﾓﾔﾕﾖﾗﾘﾙﾚﾛﾜｦﾝｧｨｩｪｫｯｬｭｮｰ'; const m = {}; [...z].forEach((c,i) => m[c] = h[i]);
+  const dk = 'ガギグゲゴザジズゼゾダヂヅデドバビブベボ', dkb = 'カキクケコサシスセソタチツテトハヒフヘホ'; [...dk].forEach((c,i) => m[c] = m[dkb[i]]+'ﾞ');
+  const hd = 'パピプペポ', hdb = 'ハヒフヘホ'; [...hd].forEach((c,i) => m[c] = m[hdb[i]]+'ﾟ'); m['ヴ'] = 'ｳﾞ'; m['　'] = ' '; m[' '] = ' '; return m; })();
+function toHanKana(s){ const k = String(s||'').trim().replace(/[\u3041-\u3096]/g, c => String.fromCharCode(c.charCodeAt(0)+0x60)); let o = '', bad = ''; for(const c of k){ if(HK[c] !== undefined) o += HK[c]; else if(/[ｦ-ﾟ A-Za-z0-9]/.test(c)) o += c; else bad += c; } return {v:o.replace(/ +/g,' '), bad}; }
+let SJIS = null;
+function sjisMap(){ if(SJIS) return SJIS; const m = new Map(), dec = new TextDecoder('shift_jis');
+  for(let a=0x81; a<=0xFC; a++){ if(a>0x9F && a<0xE0) continue; for(let b=0x40; b<=0xFC; b++){ if(b===0x7F) continue; const ch = dec.decode(new Uint8Array([a,b])); if(ch.length===1 && ch!=='\uFFFD' && !m.has(ch)) m.set(ch, [a,b]); } }
+  for(let b=0xA1; b<=0xDF; b++) m.set(dec.decode(new Uint8Array([b])), [b]); return SJIS = m; }
+function toSjis(text){ const m = sjisMap(), out = []; const bad = new Set();
+  for(const ch of text){ const c = ch.codePointAt(0); if(c < 0x80) out.push(c); else { const b = m.get(ch); if(b) out.push(...b); else { bad.add(ch); out.push(0x81, 0x48); } } }
+  return {bytes:new Uint8Array(out), bad:[...bad]}; }
+function wa(d){ const [y,m,dd] = d.split('-').map(Number), v = y*10000+m*100+dd;
+  const g = v>=20190501 ? [5,y-2018] : v>=19890108 ? [4,y-1988] : v>=19261225 ? [1,y-1925] : v>=19120730 ? [2,y-1911] : [3,y-1867]; return {g:g[0], y:pad(g[1]), m:pad(m), d:pad(dd)}; }
+function reportRows(y){
+  clearMemo(); const D = annualData(y), Y = +y, out = [];
+  for(const x of D){ const st = x.st, tt = st.taxType||'none';
+    if(tt==='nonres'){ out.push({x, skip:'非居住者は給与支払報告書の対象外です（「非居住者等に支払われる給与…の支払調書」の扱い）'}); continue; }
+    const retY = st.retire && st.retire.slice(0,4)===y, hireY = st.hire && st.hire.slice(0,4)===y;
+    const nen = tt!=='otsu' && !retY; /* 年末調整をする人：甲欄で12月31日に在籍 */
+    const R = st.rep || {}; const warn = [], err = [];
+    if(tt==='manual' || tt==='none') warn.push('源泉の区分が「'+TAX_LABEL[tt]+'」です。甲欄として扱っています');
+    let kyu = '', koj = '', kiso = '', tax = x.tax;
+    if(nen){ const N = NENCHO[Y];
+      if(!N) err.push(`${y}年分の年末調整の控除額はアプリに入っていません`);
+      else if(x.pay >= 1900000) err.push('支払金額が190万円以上のため、年末調整の計算は手で確認してください');
+      else { kyu = x.pay < N.kmin + 1000 ? 0 : x.pay - N.kmin; kiso = N.kiso; koj = N.kiso; if(x.tax > 0) warn.push('年の途中で所得税を引いています。年末調整で返す額は別に計算してください'); tax = 0; } }
+    const addr = (R.addr||'').trim(), kana = toHanKana(R.kana), city = (R.city || guessCity(addr) || '').trim();
+    if(!addr) err.push('住所'); if(!R.kana) err.push('フリガナ'); else if(kana.bad) err.push('フリガナに使えない文字：'+kana.bad);
+    if(!okDate(R.birth||'')) err.push('生年月日'); if(!/^\d{5,6}$/.test(city)) err.push('提出先市町村コード');
+    if(/,/.test(addr)) err.push('住所に「,」は使えません');
+    if(toZen(addr).length > 60) err.push('住所が60文字を超えています');
+    const futsu = R.futsu ?? (retY ? 'F' : '');
+    let minor = 0; if(okDate(R.birth||'')){ const b = R.birth.split('-').map(Number); const age = Y - b[0]; /* 12月31日時点の年齢 */ minor = age < 18 ? 1 : 0; }
+    const inc = !(retY && x.pay <= 300000); /* 年の途中で辞めて30万円以下の人は提出しなくてよい */
+    out.push({x, st, nen, retY, hireY, kyu, koj, kiso, tax, addr, kana:kana.v, city, futsu, minor, err, warn, inc});
+  }
+  return out;
+}
+function reportCSV(y, rows){
+  const E = S.settings.eltax || {}, nen = String(+y-2018).padStart(2,'0'), lines = [];
+  rows.forEach((r, i) => { const st = r.st, f = Array(147).fill(''); const set = (n, v) => f[n-1] = v==null ? '' : String(v);
+    set(1,315); set(4,toZen(E.addr)); set(5,toZen(E.name)); set(6,(E.tel||'').replace(/[！-～]/g, c => String.fromCharCode(c.charCodeAt(0)-0xFEE0)).replace(/[ー‐−―]/g,'-').replace(/\s/g,'')); set(10,0); set(11,nen);
+    set(12,toZen(r.addr)); set(13,0); set(14,toZen(st.name.trim().replace(/[ \u3000]+/g,'\u3000'))); set(17,r.x.pay); set(18,0); set(21,r.tax); set(22,0);
+    if(r.nen){ set(19,r.kyu); set(20,r.koj); set(141,r.kiso); }
+    const b = wa(st.rep.birth); set(44,b.g); set(45,b.y); set(46,b.m); set(47,b.d);
+    set(49,r.minor); set(50,(st.taxType==='otsu')?1:0); set(51,0); set(52,0); set(54,0); set(56,0); set(57,0); set(58,0); set(59,0);
+    if(r.retY){ const w = wa(st.retire); set(60,2); set(61,w.y); set(62,w.m); set(63,w.d); }
+    else if(r.hireY){ const w = wa(st.hire); set(60,1); set(61,w.y); set(62,w.m); set(63,w.d); }
+    else set(60,0);
+    if(r.futsu){ set(86,FUTSU_TEKI[r.futsu]); set(134,1); } else set(134,0);
+    set(135,0); set(136,0); set(137,r.kana); set(138,i+1); set(139,r.city); set(143,0);
+    lines.push(f.join(',')); });
+  return lines.join('\r\n') + '\r\n';
+}
+function vReport(){
+  const y = annYear, rows = reportRows(y), E = S.settings.eltax || {};
+  const fmt = new Set(['2026','2027']);
+  const tr = rows.map(r => { if(r.skip) return `<tr><td><b>${esc(r.x.st.name)}</b></td><td colspan="9" class="small muted">${esc(r.skip)}</td></tr>`;
+    const R = r.st.rep || {}, id = r.st.id, autoC = !R.city && r.city;
+    const kind = r.nen ? '<span class="tag ok">年末調整</span>' : (r.st.taxType==='otsu' ? '<span class="tag">乙欄</span>' : '<span class="tag">中途退職</span>');
+    const st = r.err.length ? `<span class="tag warn" title="${esc(r.err.join('、'))}">要入力：${esc(r.err.join('、'))}</span>` : '<span class="tag ok">OK</span>';
+    return `<tr data-rid="${id}"><td><input type="checkbox" class="rpInc" ${(R.inc ?? r.inc) ? 'checked' : ''}></td><td style="white-space:nowrap"><b>${esc(r.st.name)}</b><div>${kind}</div></td>
+      <td class="n">${yen(r.x.pay)}</td><td class="n">${yen(r.tax)}</td>
+      <td><input class="rp" data-f="addr" value="${esc(R.addr||'')}" placeholder="大阪市生野区…" style="width:200px"></td>
+      <td><input class="rp" data-f="kana" value="${esc(R.kana||'')}" placeholder="ヤマダ タロウ" style="width:130px"></td>
+      <td><input type="date" class="rp" data-f="birth" value="${esc(R.birth||'')}" style="width:140px"></td>
+      <td><input class="rp" data-f="city" value="${esc(R.city||'')}" placeholder="${esc(r.city||'5桁')}" style="width:70px" inputmode="numeric"><div class="small muted">${esc(CITY_NAME[r.city] || (r.city ? '大阪府外' : ''))}${autoC ? '（住所から）' : ''}</div></td>
+      <td><select class="rp" data-f="futsu" style="width:150px">${Object.entries(FUTSU).map(([k,v]) => `<option value="${k}" ${r.futsu===k?'selected':''}>${v}</option>`).join('')}</select></td>
+      <td>${st}${r.warn.map(w => `<div class="small" style="color:var(--warn)">${esc(w)}</div>`).join('')}${!r.inc ? '<div class="small muted">年の途中で退職・30万円以下のため提出は不要</div>' : ''}</td></tr>`; }).join('');
+  return `<div class="panel" id="rpPanel"><h2>給与支払報告書（eLTAXのPCdeskに取り込むCSV）</h2>
+    ${fmt.has(y) ? '' : `<div class="note" style="color:var(--warn)">このCSVの形式は令和8年分（2026年分）から使う「総務省通知形式」です。${esc(y)}年分には使えないことがあります。</div>`}
+    <div class="grid2" style="grid-template-columns:2fr 1.4fr 1fr;margin-bottom:10px">
+      <label class="f">提出義務者の住所・所在地<input id="rpAddr" value="${esc(E.addr||'')}" placeholder="大阪市生野区…"></label>
+      <label class="f">提出義務者の氏名・名称<input id="rpName" value="${esc(E.name||'')}" placeholder="個人事業ならオーナーの氏名"></label>
+      <label class="f">電話番号<input id="rpTel" value="${esc(E.tel||'')}" placeholder="06-1234-5678"></label>
+    </div>
+    <div style="overflow-x:auto"><table class="rpt"><thead><tr><th>提出</th><th>講師</th><th class="n">支払金額</th><th class="n">源泉徴収税額</th><th>住所（${+y+1}年1月1日現在）</th><th>フリガナ</th><th>生年月日</th><th>市町村コード</th><th>住民税</th><th>状態</th></tr></thead><tbody>${tr || '<tr><td colspan="10" class="empty">この年の支払データがありません</td></tr>'}</tbody></table></div>
+    <div class="row" style="margin-top:12px"><button class="pri" id="rpMake">CSVを作る（PCdesk取り込み用）</button></div>
+    <div class="note">年末調整をする人（甲欄で12月31日に在籍）は、給与所得控除後の金額と基礎控除（${NENCHO[+y] ? yen(NENCHO[+y].kiso)+'円' : '—'}）を自動で入れます。配偶者・扶養親族・社会保険料・生命保険料などの控除はアプリでは扱わないので、ある人はPCdeskで直してください。マイナンバーはアプリに保存しないので、取り込んだあとPCdeskで入力してください。市町村コードは住所から大阪府内だけ自動で入ります（府外の人は5桁で入力）。PCdeskに取り込むと提出先の市町村名が表示されるので、そこで確かめてください。</div>
+  </div>`;
+}
+function bindReport(){
+  const p = $('#rpPanel'); if(!p) return;
+  const E = () => (S.settings.eltax = S.settings.eltax || {});
+  [['rpAddr','addr'],['rpName','name'],['rpTel','tel']].forEach(([i,k]) => $('#'+i).onchange = e => { E()[k] = e.target.value.trim(); persist(); });
+  p.querySelectorAll('tr[data-rid]').forEach(tr => { const st = S.staff.find(s => s.id===tr.dataset.rid); const R = () => (st.rep = st.rep || {});
+    tr.querySelectorAll('.rp').forEach(i => i.onchange = () => { R()[i.dataset.f] = i.value.trim(); persist();
+      setTimeout(() => { const a = document.activeElement, row = a && a.closest ? a.closest('tr[data-rid]') : null, key = row && a.dataset.f ? [row.dataset.rid, a.dataset.f] : null; const sy = window.scrollY;
+        render(); window.scrollTo(0, sy); if(key){ const t = document.querySelector(`tr[data-rid="${key[0]}"] .rp[data-f="${key[1]}"]`); if(t) t.focus(); } }, 0); });
+    tr.querySelector('.rpInc').onchange = e => { R().inc = e.target.checked; persist(); }; });
+  $('#rpMake').onclick = () => {
+    const y = annYear, all = reportRows(y).filter(r => !r.skip), sel = all.filter(r => { const tr = p.querySelector(`tr[data-rid="${r.st.id}"] .rpInc`); return tr && tr.checked; });
+    const e0 = S.settings.eltax || {}, errs = [];
+    if(!e0.addr) errs.push('提出義務者の住所'); if(!e0.name) errs.push('提出義務者の氏名・名称');
+    sel.forEach(r => { if(r.err.length) errs.push(`${r.st.name}：${r.err.join('、')}`); });
+    if(!sel.length){ toast('提出する人にチェックを入れてください'); return; }
+    if(errs.length){ openResult('CSVを作れませんでした', ['次の項目を入力・確認してください。', ...errs]); return; }
+    const txt = reportCSV(y, sel), enc = toSjis(txt);
+    if(enc.bad.length){ openResult('CSVを作れませんでした', ['次の文字はeLTAXで使えません（Shift_JISにない文字）。別の字に直してください。', enc.bad.join(' ')]); return; }
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([enc.bytes], {type:'text/csv'})); a.download = `給与支払報告書_令和${+y-2018}年分.csv`; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    toast(`${sel.length}人分のCSVを作りました`);
+  };
+}
 
 /* --- 設定・バックアップ --- */
 function vSettings(){
