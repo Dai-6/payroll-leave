@@ -216,7 +216,7 @@ th.grp em{display:block;font-style:normal;font-size:11px;color:var(--sub);font-w
 'use strict';
 /* ========== データ ========== */
 const STORE_KEY = 'yukyu-kanri-v1';
-const EMPTY = () => ({version:1, staff:[], months:{}, days:{}, closed:{}, att:{}, leaves:[], settings:{office:'', gasUrl:'', gasKey:'', startDate:'', rates:[{from:'2000-01', d1:515, d2:825, d3:1130, d4:'', d5:'', hourly:1231}], slipTitle:'給料明細', slipShowLeave:false, slipShowYk:false, slipLogo:'', slipLogoSize:'m', slipMsg:'日々の授業、お疲れ様です。\n今月もありがとうございました。\n来月もまたよろしくお願いします！！'}, updatedAt:null});
+const EMPTY = () => ({version:1, staff:[], months:{}, days:{}, closed:{}, att:{}, leaves:[], settings:{office:'', gasUrl:'', gasKey:'', startDate:'', rates:[{from:'2000-01', d1:'', d2:'', d3:'', d4:'', d5:'', hourly:''}], slipTitle:'給料明細', slipShowLeave:false, slipShowYk:false, slipLogo:'', slipLogoSize:'m', slipMsg:''}, updatedAt:null});
 let S = EMPTY();
 let storageOK = true;
 function load(){
