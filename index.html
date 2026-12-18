@@ -630,10 +630,11 @@ function openStaff(sid){
   const t0 = todayStr(), isRet = x => x.retire && x.retire < t0;
   const navList = isNew ? [] : S.staff.filter(x => !!isRet(x) === !!isRet(st));
   const navIdx = navList.findIndex(x => x.id===st.id);
-  const normSt = x => JSON.stringify({name:x.name, hire:x.hire, retire:x.retire||'', memo:x.memo||'', taxType:x.taxType||'none', ov:x.ov||{}, pre:x.pre||{}, past:x.past||{},
+  const normSt = x => JSON.stringify({name:x.name, hire:x.hire, retire:x.retire||'', memo:x.memo||'', taxType:x.taxType||'none', ov:x.ov||{}, pre:x.pre||{}, past:x.past||{}, kana:(x.rep||{}).kana||'', addr:(x.rep||{}).addr||'', birth:(x.rep||{}).birth||'',
     rates:(x.rates||[]).filter(r => has(r.koma) || has(r.tr) || r.from).map(r => ({from:r.from||'2000-01', koma:+r.koma||0, tr:+r.tr||0}))});
   const orig = normSt(st);
   const readForm = () => { st.name = $('#fName').value.trim(); st.hire = okDate($('#fHire').value) ? $('#fHire').value : ''; st.retire = okDate($('#fRetire').value) ? $('#fRetire').value : ''; st.memo = $('#fMemo').value; st.taxType = $('#fTax').value;
+    st.rep = Object.assign({}, st.rep||{}, {kana:$('#fKana').value.trim(), addr:$('#fAddr').value.trim(), birth: okDate($('#fBirth').value) ? $('#fBirth').value : ''});
     document.querySelectorAll('.rt').forEach(i => { const r = st.rates[+i.dataset.i]; const v = i.value.trim(); r[i.dataset.f] = i.dataset.f==='from' ? v : (v==='' ? '' : +v); }); };
   /* 付与の記録など：入力欄の外だけを描き直す（入力中の欄は触らない） */
   const drawLedger = () => {
@@ -707,8 +708,13 @@ function openStaff(sid){
       ${navList.length > 1 ? '<div class="small muted" style="margin-top:2px">◀▶（キーボードの←→でも可）で講師を切り替えます。変更があれば自動で保存してから移動します。</div>' : ''}
       <div class="grid4" style="margin-top:14px">
         <label class="f">名前<input id="fName" value="${esc(st.name)}" placeholder="山田 花子"></label>
+        <label class="f">フリガナ<input id="fKana" value="${esc((st.rep||{}).kana||'')}" placeholder="ヤマダ ハナコ"></label>
         <label class="f">雇入れ日<input id="fHire" type="date" value="${esc(st.hire)}"></label>
         <label class="f">退職日（在籍中は空欄）<input id="fRetire" type="date" value="${esc(st.retire)}"></label>
+      </div>
+      <div class="grid4" style="margin-top:12px">
+        <label class="f">生年月日<input id="fBirth" type="date" value="${esc((st.rep||{}).birth||'')}"></label>
+        <label class="f" style="grid-column:span 3">住所<input id="fAddr" value="${esc((st.rep||{}).addr||'')}" placeholder="大阪市生野区…"></label>
       </div>
       <div class="grid2" style="margin-top:12px">
         <div><div class="small muted" style="margin-bottom:4px">コマ単価・交通費の履歴（昇給したら行を追加）</div>
@@ -735,6 +741,7 @@ function openStaff(sid){
       if(!st.hire){ $('#fErr').textContent = $('#fHire').value ? '雇入れ日が正しくありません（1950〜2100年）' : '雇入れ日を入力してください'; return; }
       if($('#fRetire').value && !st.retire){ $('#fErr').textContent = '退職日が正しくありません'; return; }
       if(st.retire && st.retire < st.hire){ $('#fErr').textContent = '退職日が雇入れ日より前になっています'; return; }
+      if($('#fBirth').value && !st.rep.birth){ $('#fErr').textContent = '生年月日が正しくありません'; return; }
       st.rates = st.rates.filter(r => has(r.koma) || has(r.tr) || r.from);
       if(!st.rates.some(r => has(r.koma))){ $('#fErr').textContent = 'コマ単価を入力してください'; st.rates = st.rates.length ? st.rates : [{from:'',koma:'',tr:0}]; return; }
       if(new Set(st.rates.map(r => r.from)).size !== st.rates.length){ $('#fErr').textContent = '同じ適用開始月の単価が2つあります'; return; }
@@ -1316,11 +1323,12 @@ function vReport(){
     const R = r.st.rep || {}, id = r.st.id, autoC = !R.city && r.city;
     const kind = r.nen ? '<span class="tag ok">年末調整</span>' : (r.st.taxType==='otsu' ? '<span class="tag">乙欄</span>' : '<span class="tag">中途退職</span>');
     const st = r.err.length ? `<span class="tag warn" title="${esc(r.err.join('、'))}">要入力：${esc(r.err.join('、'))}</span>` : '<span class="tag ok">OK</span>';
-    return `<tr data-rid="${id}"><td><input type="checkbox" class="rpInc" ${(R.inc ?? r.inc) ? 'checked' : ''}></td><td style="white-space:nowrap"><b>${esc(r.st.name)}</b><div>${kind}</div></td>
+    const show = v => v ? esc(v) : '<span style="color:var(--warn)">未入力</span>';
+    return `<tr data-rid="${id}"><td><input type="checkbox" class="rpInc" ${(R.inc ?? r.inc) ? 'checked' : ''}></td><td style="white-space:nowrap"><a href="#" class="rpEdit" title="講師の画面を開いて、フリガナ・生年月日・住所を編集" style="color:var(--text);font-weight:700">${esc(r.st.name)}</a><div>${kind}</div></td>
       <td class="n">${yen(r.x.pay)}</td><td class="n">${yen(r.tax)}</td>
-      <td><input class="rp" data-f="addr" value="${esc(R.addr||'')}" placeholder="大阪市生野区…" style="width:200px"></td>
-      <td><input class="rp" data-f="kana" value="${esc(R.kana||'')}" placeholder="ヤマダ タロウ" style="width:130px"></td>
-      <td><input type="date" class="rp" data-f="birth" value="${esc(R.birth||'')}" style="width:140px"></td>
+      <td style="min-width:180px">${show(R.addr)}</td>
+      <td style="white-space:nowrap">${show(R.kana)}</td>
+      <td style="white-space:nowrap">${R.birth ? jd(R.birth) : show('')}</td>
       <td><input class="rp" data-f="city" value="${esc(R.city||'')}" placeholder="${esc(r.city||'5桁')}" style="width:70px" inputmode="numeric"><div class="small muted">${esc(CITY_NAME[r.city] || (r.city ? '大阪府外' : ''))}${autoC ? '（住所から）' : ''}</div></td>
       <td><select class="rp" data-f="futsu" style="width:150px">${Object.entries(FUTSU).map(([k,v]) => `<option value="${k}" ${r.futsu===k?'selected':''}>${v}</option>`).join('')}</select></td>
       <td>${st}${r.warn.map(w => `<div class="small" style="color:var(--warn)">${esc(w)}</div>`).join('')}${!r.inc ? '<div class="small muted">年の途中で退職・30万円以下のため提出は不要</div>' : ''}</td></tr>`; }).join('');
@@ -1333,7 +1341,7 @@ function vReport(){
     </div>
     <div style="overflow-x:auto"><table class="rpt"><thead><tr><th>提出</th><th>講師</th><th class="n">支払金額</th><th class="n">源泉徴収税額</th><th>住所（${+y+1}年1月1日現在）</th><th>フリガナ</th><th>生年月日</th><th>市町村コード</th><th>住民税</th><th>状態</th></tr></thead><tbody>${tr || '<tr><td colspan="10" class="empty">この年の支払データがありません</td></tr>'}</tbody></table></div>
     <div class="row" style="margin-top:12px"><button class="pri" id="rpMake">CSVを作る（PCdesk取り込み用）</button></div>
-    <div class="note">年末調整をする人（甲欄で12月31日に在籍）は、給与所得控除後の金額と基礎控除（${NENCHO[+y] ? yen(NENCHO[+y].kiso)+'円' : '—'}）を自動で入れます。配偶者・扶養親族・社会保険料・生命保険料などの控除はアプリでは扱わないので、ある人はPCdeskで直してください。マイナンバーはアプリに保存しないので、取り込んだあとPCdeskで入力してください。市町村コードは住所から大阪府内だけ自動で入ります（府外の人は5桁で入力）。PCdeskに取り込むと提出先の市町村名が表示されるので、そこで確かめてください。</div>
+    <div class="note">住所・フリガナ・生年月日は、講師の画面（ホームの講師の行、またはこの表の名前をクリック）で入力します。年末調整をする人（甲欄で12月31日に在籍）は、給与所得控除後の金額と基礎控除（${NENCHO[+y] ? yen(NENCHO[+y].kiso)+'円' : '—'}）を自動で入れます。配偶者・扶養親族・社会保険料・生命保険料などの控除はアプリでは扱わないので、ある人はPCdeskで直してください。マイナンバーはアプリに保存しないので、取り込んだあとPCdeskで入力してください。市町村コードは住所から大阪府内だけ自動で入ります（府外の人は5桁で入力）。PCdeskに取り込むと提出先の市町村名が表示されるので、そこで確かめてください。</div>
   </div>`;
 }
 function bindReport(){
@@ -1344,7 +1352,8 @@ function bindReport(){
     tr.querySelectorAll('.rp').forEach(i => i.onchange = () => { R()[i.dataset.f] = i.value.trim(); persist();
       setTimeout(() => { const a = document.activeElement, row = a && a.closest ? a.closest('tr[data-rid]') : null, key = row && a.dataset.f ? [row.dataset.rid, a.dataset.f] : null; const sy = window.scrollY;
         render(); window.scrollTo(0, sy); if(key){ const t = document.querySelector(`tr[data-rid="${key[0]}"] .rp[data-f="${key[1]}"]`); if(t) t.focus(); } }, 0); });
-    tr.querySelector('.rpInc').onchange = e => { R().inc = e.target.checked; persist(); }; });
+    tr.querySelector('.rpInc').onchange = e => { R().inc = e.target.checked; persist(); };
+    tr.querySelector('.rpEdit').onclick = e => { e.preventDefault(); openStaff(st.id); }; });
   $('#rpMake').onclick = () => {
     const y = annYear, all = reportRows(y).filter(r => !r.skip), sel = all.filter(r => { const tr = p.querySelector(`tr[data-rid="${r.st.id}"] .rpInc`); return tr && tr.checked; });
     const e0 = S.settings.eltax || {}, errs = [];
