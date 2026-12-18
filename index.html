@@ -538,7 +538,7 @@ function calc(m, st){
   else if(tt==='nonres') taxAuto = Math.floor(taxable*2042/10000);
   else if(tt==='manual') taxNote = '手入力';
   const tax = has(r.tax) ? n('tax') : taxAuto;
-  const out = {m, days, od, koma, wd, komaRate, trDay, hourly, h, hours, a1, a2, a3, a4, a5, a6, ykAuto, ykErr, lvDays, trAuto, gross, taxable, tax, taxAuto, taxNote, taxType:tt, net:gross-tax, R};
+  const out = {m, days, od, koma, wd, komaRate, trDay, hourly, h, hours, a1, a2, a3, a4, a5, a6, ykAuto, ykErr, lvDays, trAuto, gross, taxable, tax, taxAuto, taxNote, taxType:tt, jumin:n('jumin'), net:gross-tax-n('jumin'), R};
   memo.set(key, out); return out;
 }
 function payMonthSum(payYm){
@@ -895,9 +895,10 @@ function vMonthly(){
     ${cell(st,'h1','0.5')}${cell(st,'h2','0.5')}${cell(st,'h3','0.5')}${cell(st,'trx')}${cell(st,'ex')}
     <td><input class="cell nw mi" type="number" min="0" data-sid="${st.id}" data-f="yk" value="${esc((rec(curMonth,st.id)||{}).yk??'')}"></td>
     <td><input class="cell nw mi" type="number" min="0" data-sid="${st.id}" data-f="tax" value="${esc((rec(curMonth,st.id)||{}).tax??'')}"></td>
+    <td><input class="cell nw mi" type="number" min="0" data-sid="${st.id}" data-f="jumin" value="${esc((rec(curMonth,st.id)||{}).jumin??'')}" placeholder="0" title="住民税（特別徴収）：市町村から届く決定通知書の、この月の支給日に引く額"></td>
     <td class="n gs" data-o="gross"></td><td class="n" data-o="net" style="color:var(--acc)"></td></tr>`; }).join('');
   return `
-  <h1>月別入力</h1><p class="lead">勤務した月ごとの集計です。「勤務表」に入力した人は、日数・時間・交通費が自動で入ります（点線の欄）。その他手当・有給手当・所得税はここで入力します。</p>
+  <h1>月別入力</h1><p class="lead">勤務した月ごとの集計です。「勤務表」に入力した人は、日数・時間・交通費が自動で入ります（点線の欄）。その他手当・有給手当・所得税・住民税はここで入力します。</p>
   <div class="row" style="margin-bottom:14px">
     <button id="mPrev">◀</button><input type="month" id="mSel" value="${curMonth}"><button id="mNext">▶</button>
     <span class="tag acc">${jym(curMonth)}勤務分 → 支払日 ${jdw(pd)}</span>
@@ -905,16 +906,16 @@ function vMonthly(){
   </div>
   <div class="small muted" style="margin:-4px 0 12px">日次手当 ${kcols.map(i => `${i}コマ ${yen(+R['d'+i]||0)}円`).join('・')} ／ 事務給・その他業務 ${yen(+R.hourly||0)}円/時（「設定」で変更できます）</div>
   <div class="panel" style="overflow-x:auto">${list.length ? `
-    <table class="mt" style="table-layout:fixed;width:${(K+4)*56+6*84+150}px"><colgroup><col style="width:150px">${'<col class="d">'.repeat(K+1)}${'<col class="h">'.repeat(3)}${'<col class="y">'.repeat(4)}<col class="r"><col class="r"></colgroup><thead>
-      <tr class="gh"><th></th><th class="grp gs" colspan="${K+1}"><span>日数</span><em>単位：日</em></th><th class="grp gs" colspan="3"><span>その他業務の時間</span><em>単位：時間</em></th><th class="grp gs" colspan="4"><span>交通費・手当・所得税</span><em>単位：円</em></th><th class="grp gs" colspan="2"><span>計算結果</span><em>単位：円</em></th></tr>
-      <tr class="ch"><th class="nmh">講師</th>${kcols.map(i => `<th${i===1?' class="gs"':''} title="${i}コマ担当の日数">${i}コマ</th>`).join('')}<th title="その他出勤日（授業はなく、研修・販促・事務だけの日）">その他</th><th class="gs" title="研修会参加">研修</th><th title="イベント対応・販促活動">販促</th><th title="その他事務作業">事務</th><th class="gs">交通費</th><th title="その他手当">その他</th><th title="有給休暇手当">有給</th><th>所得税</th><th class="gs" title="総支給額">総支給</th><th title="差引支給額">差引</th></tr>
+    <table class="mt" style="table-layout:fixed;width:${(K+4)*56+7*84+150}px"><colgroup><col style="width:150px">${'<col class="d">'.repeat(K+1)}${'<col class="h">'.repeat(3)}${'<col class="y">'.repeat(5)}<col class="r"><col class="r"></colgroup><thead>
+      <tr class="gh"><th></th><th class="grp gs" colspan="${K+1}"><span>日数</span><em>単位：日</em></th><th class="grp gs" colspan="3"><span>その他業務の時間</span><em>単位：時間</em></th><th class="grp gs" colspan="5"><span>交通費・手当・税</span><em>単位：円</em></th><th class="grp gs" colspan="2"><span>計算結果</span><em>単位：円</em></th></tr>
+      <tr class="ch"><th class="nmh">講師</th>${kcols.map(i => `<th${i===1?' class="gs"':''} title="${i}コマ担当の日数">${i}コマ</th>`).join('')}<th title="その他出勤日（授業はなく、研修・販促・事務だけの日）">その他</th><th class="gs" title="研修会参加">研修</th><th title="イベント対応・販促活動">販促</th><th title="その他事務作業">事務</th><th class="gs">交通費</th><th title="その他手当">その他</th><th title="有給休暇手当">有給</th><th>所得税</th><th title="住民税（特別徴収）">住民税</th><th class="gs" title="総支給額">総支給</th><th title="差引支給額">差引</th></tr>
     </thead><tbody>${rows}</tbody>
-    <tfoot><tr><td>合計</td><td colspan="${K+8}" class="small gs" id="sumInfo" style="color:var(--sub);font-weight:400;white-space:normal"></td><td class="n gs" id="sum-gross"></td><td class="n" id="sum-net"></td></tr></tfoot></table>
-    <div class="note">交通費・有給手当・所得税は空欄なら自動計算です（グレーの数字が自動の値。交通費は勤務日数×日額）。違う金額にしたいときだけ入力してください。勤務がなかった月は「1コマ」に0を入れておくと、有給手当（平均賃金）の計算で「データ不足」になりません。</div>`
+    <tfoot><tr><td>合計</td><td colspan="${K+9}" class="small gs" id="sumInfo" style="color:var(--sub);font-weight:400;white-space:normal"></td><td class="n gs" id="sum-gross"></td><td class="n" id="sum-net"></td></tr></tfoot></table>
+    <div class="note">交通費・有給手当・所得税は空欄なら自動計算です（グレーの数字が自動の値。交通費は勤務日数×日額）。違う金額にしたいときだけ入力してください。住民税は、市町村から届く特別徴収の決定通知書に金額がある人だけ入力します（空欄は0円）。勤務がなかった月は「1コマ」に0を入れておくと、有給手当（平均賃金）の計算で「データ不足」になりません。</div>`
     : '<div class="empty">この月に在籍している講師がいません。</div>'}</div>`;
 }
 function updateMonthRows(){
-  clearMemo(); let g=0, net=0, tax=0, tr=0, wd=0;
+  clearMemo(); let g=0, net=0, tax=0, tr=0, wd=0, jm=0;
   document.querySelectorAll('tr[data-row]').forEach(tr_ => {
     const st = S.staff.find(s => s.id===tr_.dataset.row); const c = calc(curMonth, st);
     const yk = tr_.querySelector('[data-f=yk]'), tx = tr_.querySelector('[data-f=tax]'), tv = tr_.querySelector('[data-f=trx]');
@@ -926,11 +927,11 @@ function updateMonthRows(){
     yk.style.borderColor = c && c.ykErr && !has((rec(curMonth,st.id)||{}).yk) ? 'var(--warn)' : '';
     tr_.querySelector('[data-o=gross]').textContent = c ? yen(c.gross) : '';
     tr_.querySelector('[data-o=net]').textContent = c ? yen(c.net) : '';
-    if(c){ g += c.gross; net += c.net; tax += c.tax; tr += c.a3; wd += c.wd; }
+    if(c){ g += c.gross; net += c.net; tax += c.tax; tr += c.a3; wd += c.wd; jm += c.jumin; }
   });
   const set = (id,v) => { const e = $('#'+id); if(e) e.textContent = v; };
   set('sum-gross', yen(g)); set('sum-net', yen(net));
-  set('sumInfo', `勤務日数 ${fmtDays(wd)}日 ／ 交通費 ${yen(tr)}円 ／ 所得税 ${yen(tax)}円 ／ 支給額（交通費を除く）${yen(g-tr)}円`);
+  set('sumInfo', `勤務日数 ${fmtDays(wd)}日 ／ 交通費 ${yen(tr)}円 ／ 所得税 ${yen(tax)}円 ／ 住民税 ${yen(jm)}円 ／ 支給額（交通費を除く）${yen(g-tr)}円`);
 }
 bind.monthly = () => {
   onMonthPick($('#mSel'), v => { curMonth = v; render(); });
@@ -1032,7 +1033,8 @@ function slipHTML(st, m){
     <table class="t">
       <tbody>
         <tr class="gs"><td class="g">所得税</td><td class="s"></td><td class="r"></td><td class="r"></td><td class="r">${Y(c.tax)}</td></tr>
-        <tr class="total"><td colspan="4">控除合計</td><td class="r">${Y(c.tax)}</td></tr>
+        <tr><td class="g">住民税</td><td class="s"></td><td class="r"></td><td class="r"></td><td class="r">${Y(c.jumin)}</td></tr>
+        <tr class="total"><td colspan="4">控除合計</td><td class="r">${Y(c.tax + c.jumin)}</td></tr>
       </tbody>
     </table>
     <div class="net"><span>差引支給額</span><b class="num">${yen(c.net)}<small>円</small></b></div>
@@ -1458,8 +1460,8 @@ bind.settings = () => {
   $('#cStaff').onclick = () => csvDownload(`講師名簿_${todayStr()}.csv`, [['講師','雇入れ日','退職日','源泉徴収','現在のコマ単価','交通費/日','メモ'], ...S.staff.map(s => { const r = staffRate(s, ym(todayStr())); return [s.name, s.hire, s.retire||'', TAX_LABEL[s.taxType||'none'], r.koma, r.tr, s.memo||'']; })]);
 };
 function monthlyRows(){
-  const rows = [['勤務月','支払日','講師','勤務コマ数','勤務日数','①講師業務','②日次手当','③交通費','④その他業務','⑤その他手当','⑥有給手当','総支給額','支給額(交通費除く)','所得税','差引支給額']];
-  Object.keys(S.months).sort().forEach(m => S.staff.forEach(st => { const c = calc(m, st); if(c) rows.push([m, payDate(m), st.name, c.koma, c.wd, c.a1, c.a2, c.a3, c.a4, c.a5, c.a6, c.gross, c.taxable, c.tax, c.net]); }));
+  const rows = [['勤務月','支払日','講師','勤務コマ数','勤務日数','①講師業務','②日次手当','③交通費','④その他業務','⑤その他手当','⑥有給手当','総支給額','支給額(交通費除く)','所得税','住民税','差引支給額']];
+  Object.keys(S.months).sort().forEach(m => S.staff.forEach(st => { const c = calc(m, st); if(c) rows.push([m, payDate(m), st.name, c.koma, c.wd, c.a1, c.a2, c.a3, c.a4, c.a5, c.a6, c.gross, c.taxable, c.tax, c.jumin, c.net]); }));
   return rows;
 }
 function csvLedger(){
