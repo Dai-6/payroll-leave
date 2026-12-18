@@ -1331,7 +1331,7 @@ function vReport(){
       <td style="min-width:180px">${show(R.addr)}</td>
       <td style="white-space:nowrap">${show(R.kana)}</td>
       <td style="white-space:nowrap">${R.birth ? jd(R.birth) : show('')}</td>
-      <td><input class="rp" data-f="city" value="${esc(R.city||'')}" placeholder="${esc(r.city||'5桁')}" style="width:70px" inputmode="numeric"><div class="small muted">${esc(CITY_NAME[r.city] || (r.city ? '大阪府外' : ''))}${autoC ? '（住所から）' : ''}</div></td>
+      <td><input class="rp" data-f="city" value="${esc(R.city||'')}" placeholder="${esc(r.city||'5桁')}" style="width:70px" inputmode="numeric"><div class="small muted">${esc(CITY_NAME[r.city] || (r.city ? '大阪府外' : ''))}</div></td>
       <td><select class="rp" data-f="futsu" style="width:150px">${Object.entries(FUTSU).map(([k,v]) => `<option value="${k}" ${r.futsu===k?'selected':''}>${v}</option>`).join('')}</select></td>
       <td>${st}${r.warn.map(w => `<div class="small" style="color:var(--warn)">${esc(w)}</div>`).join('')}${!r.inc ? '<div class="small muted">年の途中で退職・30万円以下のため提出は不要</div>' : ''}</td></tr>`; }).join('');
   return `<div class="panel" id="rpPanel"><h2>給与支払報告書（eLTAXのPCdeskに取り込むCSV）</h2>
